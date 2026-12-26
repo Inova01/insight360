@@ -14,7 +14,7 @@ const communityUsername=v=>String(v||'').trim().toLowerCase();
 const communityName=v=>CMS_TEXT(v,60);
 const communityCookie=(token,maxAge,req)=>'i360_session='+token+'; Path=/api/community; HttpOnly; SameSite=Strict; Max-Age='+maxAge+(new URL(req.url).protocol==='https:'?'; Secure':'');
 const communityToken=req=>{const m=(req.headers.get('cookie')||'').match(/(?:^|;\s*)i360_session=([a-f0-9]{64})(?:;|$)/);return m?.[1]||''};
-const communityProfile=m=>m?{username:m.id,name:m.name,bio:m.bio||'',favorites:m.favorites||[],notifications:!!m.notifications}:null;
+const communityProfile=m=>m?{username:m.id,name:m.name,bio:m.bio||'',favorites:m.favorites||[],notifications:!!m.notifications,premiumUntil:m.premiumUntil||'',supporterUntil:m.supporterUntil||'',premiumActive:premiumActive(m),supporterActive:supporterActive(m)}:null;
 const communitySessionAge=60*60*24*14;
 const communityAuthRates=new Map();
 function communityRate(req,kind,user='',max=8){
@@ -83,7 +83,7 @@ async function communityArticleResult(env,id,member){
  const rows=(await env.DB.prepare("SELECT json_extract(data,'$.reaction') AS reaction, COUNT(*) AS count FROM cms_items WHERE type='community_reactions' AND json_extract(data,'$.article')=? GROUP BY reaction").bind(id).all()).results;
  return {counts:Object.fromEntries(COMMUNITY_REACTIONS.map(r=>[r,Number(rows.find(x=>x.reaction===r)?.count||0)])),myReaction:member?(await cmsGet(env.DB,'community_reactions',id+':'+member.id))?.reaction||'':''};
 }
-async function communityArticle(env,id){const a=await cmsGet(env.DB,'articles',id);if(!a||!cmsPublicArticle(a))cmsError('Article non publié.',404);return a;}
+async function communityArticle(env,id,member){const a=await cmsGet(env.DB,'articles',id);if(!a||!cmsPublicArticle(a))cmsError('Article non publié.',404);if(a.access==='premium'&&!premiumActive(member))cmsError('Accès Premium requis.',403);return a;}
 async function communityHandle(req,env){
  const u=new URL(req.url),path=u.pathname,method=req.method;
  if(!path.startsWith('/api/community/'))return null;
@@ -91,7 +91,8 @@ async function communityHandle(req,env){
  try{
   if(!communitySecure(req,env))cmsError('HTTPS requis pour la communauté.',403);
   const route=path.slice('/api/community/'.length);
-  if(method==='POST')cmsSameOrigin(req);else if(method!=='GET')cmsError('Méthode non autorisée.',405);
+  if(method==='POST')cmsSameOrigin(req);else if(method!=='GET'&&!(method==='HEAD'&&route==='premium-media'))cmsError('Méthode non autorisée.',405);
+  if(route==='commercial-inquiry'&&method==='POST')return await monetizationInquiry(req,env);
   if(route==='register'&&method==='POST'){
    const p=await cmsBody(req),username=communityUsername(p.username),name=communityName(p.name),password=String(p.password||'');
    if(!/^[a-z0-9_.-]{3,32}$/.test(username)||!name||password.length<12||password.length>128||p.consent!==true)cmsError('Identifiant de 3 à 32 caractères, nom, mot de passe de 12 à 128 caractères et consentement requis.');
@@ -111,6 +112,9 @@ async function communityHandle(req,env){
    return communityNewSession(req,env,m);
   }
   const member=await communityActor(req,env);
+  if(route==='premium-article'&&method==='GET')return await monetizationPremiumArticle(req,env,member,String(u.searchParams.get('id')||''));
+  if(route==='premium-media'&&['GET','HEAD'].includes(method))return await monetizationPremiumMedia(req,env,member,String(u.searchParams.get('article')||''));
+  if(route==='premium-comments'&&method==='GET'){const article=String(u.searchParams.get('id')||'');const a=await communityArticle(env,article,member);if(a.access!=='premium')cmsError('Article introuvable.',404);return CMS_JSON({comments:(await cmsList(env.DB,'comments')).filter(c=>c.article===article&&c.status==='approved').map(({name,text,createdAt})=>({name,text,createdAt}))});}
   if(route==='session'&&method==='GET')return CMS_JSON({profile:communityProfile(member)});
   if(route==='public'&&method==='GET'){
    const posts=await communityPublished(env),polls=posts.filter(p=>p.kind==='poll');
@@ -119,7 +123,7 @@ async function communityHandle(req,env){
    const settings=await cmsSettings(env.DB);return CMS_JSON({posts:[...posts.filter(p=>p.kind!=='poll'),...polls],pollResults:results,commentsEnabled:!!settings.comments,newsletterEnabled:!!settings.newsletter});
   }
   if(route==='article'&&method==='GET'){
-   const id=String(u.searchParams.get('id')||'');await communityArticle(env,id);return CMS_JSON(await communityArticleResult(env,id,member));
+   const id=String(u.searchParams.get('id')||'');await communityArticle(env,id,member);return CMS_JSON(await communityArticleResult(env,id,member));
   }
   if(route==='logout'&&method==='POST'){
    const token=communityToken(req);if(token)await cmsDelete(env.DB,'community_sessions',await communityHash(token));
@@ -142,13 +146,13 @@ async function communityHandle(req,env){
    return CMS_JSON(await communityPollResult(env,poll,member));
   }
   if(route==='reaction'){
-   const id=String(p.article||'');await communityArticle(env,id);if(p.reaction!==''&&!COMMUNITY_REACTIONS.includes(p.reaction))cmsError('Réaction invalide.');
+   const id=String(p.article||'');await communityArticle(env,id,member);if(p.reaction!==''&&!COMMUNITY_REACTIONS.includes(p.reaction))cmsError('Réaction invalide.');
    if(p.reaction)await cmsPut(env.DB,'community_reactions',id+':'+member.id,{article:id,reaction:p.reaction},member.id);
    else await cmsDelete(env.DB,'community_reactions',id+':'+member.id);
    return CMS_JSON(await communityArticleResult(env,id,member));
   }
   if(route==='comment'){
-   communityRate(req,'comment',member.id,8);const article=String(p.article||'');await communityArticle(env,article);
+   communityRate(req,'comment',member.id,8);const article=String(p.article||'');await communityArticle(env,article,member);
    const settings=await cmsSettings(env.DB);if(!settings.comments)cmsError('Commentaires désactivés.',403);
    const value=CMS_TEXT(p.text,2500);if(!value)cmsError('Commentaire obligatoire.');
    await cmsPut(env.DB,'comments',crypto.randomUUID(),{article,name:member.name,text:value,status:'pending'},member.id);return CMS_JSON({ok:true});

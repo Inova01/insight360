@@ -9,7 +9,7 @@ function renderPublic(data){
  publicData=data;const s=data.settings,a=data.articles;
  window.insightTV?.render(data.videos||[],true);
  window.insightSportHub?.render(data.sportsdesk||[],true);
- window.insightSupport?.render(s,true);
+ window.insightSupport?.render(s,true);window.insightMonetization?.render(data.monetization||[],a,s,true);
  if(s.accent)document.documentElement.style.setProperty('--red',s.accent);
  if(s.seoTitle)document.title=s.seoTitle;
  const meta=qs('meta[name=description]');if(meta)meta.content=s.seoDescription;
@@ -38,7 +38,7 @@ function renderPublic(data){
    document.title=article.seoTitle||article.title+' | '+s.title;
    const video=safeUrl(article.video);if(video){const node=document.createElement('div');node.className='cms-video';if(/^\/media\//.test(video)||/\.mp4(?:\?|$)/i.test(video)){node.innerHTML=`<video controls preload="metadata" src="${esc(video)}"></video>`}else{node.innerHTML=`<a target="_blank" rel="noopener" href="${esc(video)}">Regarder la vidéo</a>`};content.querySelector('.article-body')?.before(node)}
    const share=qs('#share-article');if(share)share.onclick=async()=>{const url=new URL(location.origin);url.searchParams.set('article',article.id);try{await navigator.clipboard.writeText(url.href);setText('#article-feedback','Lien copié.')}catch{setText('#article-feedback',url.href)}};
-   if(s.comments&&!window.insightCommunity)loadComments(article.id,content);
+   if(article.access!=='premium'&&s.comments&&!window.insightCommunity)loadComments(article.id,content);
  };
  const articleId=Number(new URLSearchParams(location.search).get('article')||location.hash.match(/^#article-(\d+)$/)?.[1]);if(articleId&&articles.some(a=>a.id===articleId))openArticle(articleId);
 }

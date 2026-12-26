@@ -12,6 +12,6 @@
     "prestart": "npm run build",
     "start": "node local-server.mjs",
     "start:env": "node build-worker.mjs && node --env-file=.env local-server.mjs",
-    "test": "npm run build && node verify.cjs && node verify-scores.mjs && node verify-carousel.mjs && node verify-video-links.mjs && node verify-cms.mjs && node verify-sport-data.mjs && node verify-community.mjs"
+    "test": "npm run build && node verify.cjs && node verify-scores.mjs && node verify-carousel.mjs && node verify-video-links.mjs && node verify-cms.mjs && node verify-sport-data.mjs && node verify-community.mjs && node verify-monetization.mjs"
   }
 }
