@@ -13,6 +13,11 @@ function replaceOnce(text, from, to) {
 }
 let publicHtml = replaceOnce(html, '<a href="/admin" class="cms-admin-link">Espace rédaction</a>', '');
 publicHtml = replaceOnce(publicHtml, '<script src="cms-public.js"></script>', '');
+// Inline only the explicitly approved public donation configuration. Escape HTML-significant
+// characters to avoid script-tag termination and never use CMS database records here.
+const donationConfig=JSON.stringify(JSON.parse(readFileSync(join(dist,'donations.json'),'utf8'))).replace(/</g,'\\u003c');
+const supportTag='<script src="support.js?v=4"></script>';
+publicHtml=replaceOnce(publicHtml,supportTag,'<script type="application/json" id="support-config">'+donationConfig+'</script>'+supportTag);
 const pagesBase='https://inova01.github.io/insight360/';
 publicHtml=publicHtml.replace('</head>','<link rel="canonical" href="'+pagesBase+'"><meta property="og:title" content="Insight360 — Le sport, sans frontières."><meta property="og:description" content="Actualités, chroniques et résultats sportifs."><meta property="og:url" content="'+pagesBase+'"><meta property="og:type" content="website"></head>');
 const publicScores = replaceOnce(scores, "if(location.protocol!=='file:'){", 'if(false){');

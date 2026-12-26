@@ -34,5 +34,8 @@
   }
   root.addEventListener('click',async ev=>{const b=ev.target.closest('[data-copy-method]');if(!b)return;const key=b.dataset.copyMethod;const allowed=Object.values(keys).concat(Object.values(banks).flat().map(([,k])=>k));if(!allowed.includes(key))return;const value=String(config[key]||'').trim();if(!value)return;const feedback=root.querySelector('#support-feedback');try{await navigator.clipboard.writeText(value);b.textContent='Copié !';feedback.textContent='Coordonnées copiées.';setTimeout(()=>{b.textContent='Copier'},2500);}catch{feedback.textContent='Sélectionnez et copiez les coordonnées affichées.';}});
   window.insightSupport={render:draw};draw({});
-  if(location.protocol!=='file:')fetch('donations.json').then(r=>r.ok?r.json():{}).then(data=>draw(data)).catch(()=>{});
+  const embedded=document.querySelector('#support-config');
+  if(embedded){try{draw(JSON.parse(embedded.textContent));}catch{}}
+  else if(location.protocol!=='file:')fetch('donations.json?v=4',{cache:'no-store'}).then(r=>r.ok?r.json():{}).then(data=>draw(data)).catch(()=>{});
+
 })();
