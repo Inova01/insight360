@@ -53,26 +53,26 @@ function communityFavorites(input){
  return items;
 }
 function communityPost(p,old){
- const kind=p.kind,title=CMS_TEXT(p.title,180),status=p.status==='published'?'published':'draft';
+ const kind=p.kind,title=CMS_TEXT(p.title,180),publication=studioPublication(p,old),status=publication.status,locked=!!(old?.pollLocked||old?.publishedAt&&old.publishedAt<=CMS_NOW());
  if(!title||!['poll','alert','issue'].includes(kind))cmsError('Titre et rubrique obligatoires.');
  let options=[];
  if(kind==='poll'){
   const parts=Array.isArray(p.options)?p.options:String(p.options||'').split(/\r?\n/);
   options=[...new Set(parts.map(x=>CMS_TEXT(x,100)).filter(Boolean))].slice(0,8);
   if(options.length<2)cmsError('Indiquez au moins deux réponses différentes.');
-  if(old?.publishedAt&&(old.kind!==kind||JSON.stringify(old.options)!==JSON.stringify(options)))cmsError('Les réponses d’un sondage déjà publié ne sont pas modifiables. Créez un nouveau sondage.');
+  if(locked&&(old.kind!==kind||JSON.stringify(old.options)!==JSON.stringify(options)))cmsError('Les réponses d’un sondage déjà publié ne sont pas modifiables. Créez un nouveau sondage.');
  }
- if(old?.kind==='poll'&&old?.publishedAt&&kind!=='poll')cmsError('Créez un nouveau contenu.');
+ if(old?.kind==='poll'&&locked&&kind!=='poll')cmsError('Créez un nouveau contenu.');
  let endsAt='';if(p.endsAt){const d=new Date(p.endsAt);if(!Number.isFinite(+d))cmsError('Date invalide.');endsAt=d.toISOString()}
  let link='';if(p.link){try{const u=new URL(p.link);if(u.protocol==='https:'&&!u.username&&!u.password)link=u.href}catch{}if(!link)cmsError('Lien HTTPS invalide.')}
- return {kind,title,status,options,body:CMS_TEXT(p.body,30000),link,endsAt,publishedAt:status==='published'?(old?.publishedAt||CMS_NOW()):(old?.publishedAt||''),featured:p.featured===true};
+ if(status==='scheduled'&&endsAt&&endsAt<=publication.publishAt)cmsError('La clôture doit suivre la publication.');return {kind,title,...publication,options,body:CMS_TEXT(p.body,30000),link,endsAt,pollLocked:locked||kind==='poll'&&status==='published',featured:p.featured===true};
 }
 const communityStarterPoll={id:'community-welcome',kind:'poll',title:'Quelle rubrique souhaitez-vous retrouver chaque semaine ?',body:'Aidez la rédaction à choisir ses prochains sujets.',options:['Actualité des Grenadiers','Football international','Sport local et talents','Analyses et statistiques'],status:'published',publishedAt:'',featured:true};
 async function communityPublished(env){
  const rows=await cmsList(env.DB,'community_posts',300);
- return rows.filter(r=>r.status==='published').map(({owner,updatedAt,...r})=>r).sort((a,b)=>Number(b.featured)-Number(a.featured)||String(b.publishedAt).localeCompare(String(a.publishedAt)));
+ return rows.filter(cmsPublicArticle).map(studioPublicPost).sort((a,b)=>Number(b.featured)-Number(a.featured)||String(b.publishedAt).localeCompare(String(a.publishedAt)));
 }
-async function communityPoll(env,id){if(id==='community-welcome')return communityStarterPoll;const p=await cmsGet(env.DB,'community_posts',id);return p&&p.status==='published'&&p.kind==='poll'?p:null;}
+async function communityPoll(env,id){if(id==='community-welcome')return communityStarterPoll;const p=await cmsGet(env.DB,'community_posts',id);return p&&cmsPublicArticle(p)&&p.kind==='poll'?p:null;}
 async function communityPollResult(env,p,member){
  const rows=(await env.DB.prepare("SELECT json_extract(data,'$.choice') AS choice, COUNT(*) AS count FROM cms_items WHERE type='community_votes' AND json_extract(data,'$.poll')=? GROUP BY choice").bind(p.id).all()).results;
  const counts=p.options.map((_,i)=>Number(rows.find(x=>Number(x.choice)===i)?.count||0));

@@ -1,12 +1,12 @@
 (()=>{'use strict';
 const qs=s=>document.querySelector(s);
 const safeUrl=s=>{if(/^\/media\/[a-f0-9-]{36}$/.test(s||''))return s;try{const u=new URL(s);return u.protocol==='https:'?u.href:''}catch{return ''}};
-let publicData;
+let publicData;const seenArticles=new Set();
 async function post(path,body){const r=await fetch('/api/cms/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error||'Une erreur est survenue.');return d}
 function setText(sel,txt){const n=qs(sel);if(n&&typeof txt==='string')n.textContent=txt}
 function renderFeatured(a){window.insightFeatured.render(a);}
 function renderPublic(data){
- publicData=data;const s=data.settings,a=data.articles;
+ publicData=data;const s=data.settings,a=data.articles;qs('#cms-article-fallback')?.remove();
  window.insightTV?.render(data.videos||[],true);
  window.insightSportHub?.render(data.sportsdesk||[],true);
  window.insightSupport?.render(s,true);window.insightMonetization?.render(data.monetization||[],a,s,true);
@@ -34,6 +34,7 @@ function renderPublic(data){
  openArticle=function(id){
    original(id);const article=articles.find(x=>x.id===id);
    if(!article||article.demo!==false)return;
+   if(!seenArticles.has(id)){seenArticles.add(id);fetch('/api/cms/audience',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'article-view',id:String(id)}),keepalive:true}).catch(()=>{})}
    const content=qs('#article-content');
    document.title=article.seoTitle||article.title+' | '+s.title;
    const video=safeUrl(article.video);if(video){const node=document.createElement('div');node.className='cms-video';if(/^\/media\//.test(video)||/\.mp4(?:\?|$)/i.test(video)){node.innerHTML=`<video controls preload="metadata" src="${esc(video)}"></video>`}else{node.innerHTML=`<a target="_blank" rel="noopener" href="${esc(video)}">Regarder la vidéo</a>`};content.querySelector('.article-body')?.before(node)}

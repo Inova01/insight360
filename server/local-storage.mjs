@@ -11,6 +11,7 @@ export function createD1(path=':memory:'){
  if(!sqlite.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='cms_items'").get()){
    sqlite.exec(readFileSync(join(here,'..','drizzle','0000_cms.sql'),'utf8'));
  }
+ sqlite.exec(readFileSync(join(here,'..','drizzle','0001_studio.sql'),'utf8'));
  return {sqlite,prepare(sql){const stmt=sqlite.prepare(sql);let values=[];return {bind(...args){values=args;return this},async first(){return stmt.get(...values)||null},async all(){return {results:stmt.all(...values)}},async run(){return stmt.run(...values)}}}};
 }
 export function createBucket(path){

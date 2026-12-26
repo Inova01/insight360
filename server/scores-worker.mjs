@@ -69,6 +69,7 @@ export function makeWorker(assets){
    if(typeof communityHandle==='function'){const publicCommunity=await communityHandle(request,env);if(publicCommunity)return publicCommunity;}
    if(typeof cmsHandle==='function'){const handled=await cmsHandle(request,env);if(handled)return handled;}
    if(request.method!=='GET'&&request.method!=='HEAD')return new Response('Method not allowed',{status:405});
+   if(env.DB&&typeof studioSeoRoute==='function'){const seo=await studioSeoRoute(request,env);if(seo)return seo;}
    if(u.pathname==='/api/sport-data'){
      try{if(typeof sportDetails!=='function')throw Error('Unavailable');return Response.json(await sportDetails(u.searchParams,env),{headers:{'Cache-Control':'private, max-age=60','X-Content-Type-Options':'nosniff'}})}
      catch(e){return Response.json({error:e instanceof RangeError?'Selection invalide':e.status?e.message:'Le fournisseur sportif est momentanement indisponible.'},{status:e instanceof RangeError?400:e.status||502,headers:{'Cache-Control':'no-store'}})}
@@ -84,10 +85,9 @@ export function makeWorker(assets){
      try{
        const s=await cmsSettings(env.DB),id=u.searchParams.get('article'),a=id?await cmsGet(env.DB,'articles',id):null;
        const real=a&&cmsPublicArticle(a)?a:null;
-       const html=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-       content=content.replace(/<title>.*?<\/title>/i,'<title>'+html(real?.seoTitle||real?.title||s.seoTitle)+'</title>').replace(/<meta name="description" content="[^"]*">/i,'<meta name="description" content="'+html(real?.seoDescription||real?.desc||s.seoDescription)+'">');
+       content=studioSeoHtml(content,s,real,request,env);
      }catch{}
    }
-   return new Response(request.method==='HEAD'?null:content,{headers:{'Content-Type':file[1],'Cache-Control':u.pathname==='/'?'no-cache':'public, max-age=300','X-Content-Type-Options':'nosniff'}});
+   return new Response(request.method==='HEAD'?null:content,{headers:{'Content-Type':file[1],'Cache-Control':u.pathname==='/'||u.pathname.startsWith('/admin')?'no-cache':'public, max-age=300','X-Content-Type-Options':'nosniff'}});
  }};
 }

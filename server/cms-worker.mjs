@@ -1,8 +1,8 @@
-const CMS_TYPES = new Set(['articles','videos','sportsdesk','community_posts','monetization','commercial_requests','categories','media','pages','comments','newsletter','users','settings']);
+const CMS_TYPES = new Set(['articles','videos','sportsdesk','community_posts','monetization','commercial_requests','editorial_tasks','contributions','categories','media','pages','comments','newsletter','users','settings']);
 const SITE_DEFAULTS = {
  title:'Insight360', tagline:'Le sport, sans frontières.', intro:'Des terrains de quartier aux plus grandes arènes. Les histoires, la passion et le regard qui font la différence.',
  about:'Le regard de Denizard Choumy, journaliste et chroniqueur sportif, sur Haïti, le sport international et la vie sportive locale.',
- accent:'#ed322d', logo:'', facebook:'https://www.facebook.com/share/18rPwaiNeu/?mibextid=wwXIfr', x:'https://x.com/insigh360?s=11', tiktok:'https://www.tiktok.com/@mydenizard01', seoTitle:'Insight360 — Denizard Choumy', seoDescription:'Le sport haïtien et international, actualités, analyses, chroniques et résultats.',
+ accent:'#ed322d', logo:'', facebook:'https://www.facebook.com/share/18rPwaiNeu/?mibextid=wwXIfr', x:'https://x.com/insigh360?s=11', tiktok:'https://www.tiktok.com/@mydenizard01', seoTitle:'Insight360 — Denizard Choumy', siteUrl:'',seoIndex:true,seoVerification:'',seoDescription:'Le sport haïtien et international, actualités, analyses, chroniques et résultats.',
  footer:'Haïti au cœur. Le monde en jeu.', showDemo:true, scores:true, comments:true, newsletter:true, sponsorName:'', sponsorText:'', sponsorLink:'', donationMessage:'', donationPaypal:'', donationZelle:'', donationCashapp:'', donationWesternunion:'', donationMoncash:'', donationNatcash:'', donationSogebank:'', donationUnibank:'', donationBnc:''
 };
 const CMS_EMAIL = s => String(s||'').trim().toLowerCase();
@@ -33,7 +33,7 @@ async function cmsActor(req,env){
  if(env.CMS_OWNER_EMAIL&&email===CMS_EMAIL(env.CMS_OWNER_EMAIL))return {email,role:'owner',name:'Administrateur principal'};
  // Optionally allow explicitly configured editor email at deployment, never a browser supplied identity.
  if(env.CMS_DENIZARD_EMAIL&&email===CMS_EMAIL(env.CMS_DENIZARD_EMAIL))return {email,role:'admin',name:'Denizard Choumy'};
- const account=await cmsGet(env.DB,'users',email);if(!account||!account.active)return null;
+ const account=await cmsGet(env.DB,'users',email);if(!account||!account.active||!['admin','editor'].includes(account.role))return null;
  return {email,role:account.role,name:account.name||email};
 }
 function cmsSameOrigin(req){const origin=req.headers.get('Origin');if(!origin||origin!==new URL(req.url).origin)cmsError('Origine de la requête non autorisée.',403)}
@@ -48,7 +48,7 @@ function cmsArticle(data,actor,old){
  const featured=CMS_ADMIN(actor)&&(featuredPosition>0||(!('featuredPosition' in data)&&Boolean(data.featured)));
  if(!CMS_ADMIN(actor))status='draft';
  let publishAt='';if(status==='scheduled'){const d=new Date(data.publishAt);if(!Number.isFinite(+d))cmsError('Date de publication invalide.');publishAt=d.toISOString();}
- if(status==='published')publishAt=old?.publishAt||CMS_NOW();
+ if(status==='published')publishAt=old&&cmsPublicArticle(old)?old.publishAt||CMS_NOW():CMS_NOW();
  const sections=content.split(/\n\s*\n/).filter(Boolean).map((p,i)=>{
    const lines=p.split('\n');if(lines[0].startsWith('## '))return [lines[0].slice(3),lines.slice(1).join('\n')];
    return [i===0?'Introduction':'',p];
@@ -60,22 +60,22 @@ async function cmsVideo(data,env,old){
  if(!title||!parsed)cmsError('Titre et lien valide de video (YouTube, Facebook, TikTok, Instagram ou fichier MP4) obligatoires.');
  if(parsed.mode==='video'){const m=await cmsGet(env.DB,'media',parsed.url.slice(7));if(!m||m.private||m.mime!=='video/mp4')cmsError('Choisissez un fichier MP4 de la mediatheque.');}
  const kind=['video','live','replay','short'].includes(data.kind)?data.kind:parsed.kind;
- const status=data.status==='published'?'published':'draft';
+ const publication=studioPublication(data,old),status=publication.status;
  let eventAt='';if(data.eventAt){const date=new Date(data.eventAt);if(!Number.isFinite(+date))cmsError('Date du direct invalide.');eventAt=date.toISOString();}
- return {title,url:parsed.url,kind,status,platform:parsed.platform,description:CMS_TEXT(data.description,1000),image:CMS_URL(data.image),eventAt,featured:data.featured===true,publishedAt:status==='published'?(old?.publishedAt||CMS_NOW()):''};
+ return {title,url:parsed.url,kind,...publication,platform:parsed.platform,description:CMS_TEXT(data.description,1000),image:CMS_URL(data.image),eventAt,featured:data.featured===true};
 }
 async function cmsDesk(data,env,old){
- const kind=data.kind,title=CMS_TEXT(data.title,180),status=data.status==='published'?'published':'draft';
+ const publication=studioPublication(data,old),kind=data.kind,title=CMS_TEXT(data.title,180),status=publication.status;
  if(!['breaking','transfer','haiti','podcast','event'].includes(kind)||!title)cmsError('Type et titre obligatoires.');
  const https=value=>{try{const u=new URL(CMS_TEXT(value,1500));return u.protocol==='https:'&&!u.username&&!u.password?u.href:'';}catch{return ''}};
  const date=value=>{if(!value)return '';const d=new Date(value);if(!Number.isFinite(+d))cmsError('Date invalide.');return d.toISOString()};
  const sourceUrl=https(data.sourceUrl),eventAt=date(data.eventAt),expiresAt=date(data.expiresAt);
  let audio='';
  if(data.audio){audio=CMS_URL(data.audio);if(audio.startsWith('/media/')){const m=await cmsGet(env.DB,'media',audio.slice(7));if(!m||!m.mime.startsWith('audio/'))cmsError('Choisissez un fichier audio de la mediatheque.');}else if(!https(audio)||!/\.(mp3|m4a|ogg|wav|aac)(?:\?|$)/i.test(audio))cmsError('Lien audio direct HTTPS requis.');}
- if(status==='published'&&kind==='transfer'&&!sourceUrl)cmsError('Une source HTTPS est obligatoire pour un transfert.');
- if(status==='published'&&kind==='podcast'&&!audio&&!sourceUrl)cmsError('Ajoutez un audio ou un lien vers un episode.');
- if(status==='published'&&kind==='event'&&!eventAt)cmsError('Date du rendez-vous obligatoire.');
- return {kind,title,status,summary:CMS_TEXT(data.summary,800),body:CMS_TEXT(data.body,30000),sourceUrl,image:CMS_URL(data.image),audio,eventAt,expiresAt,featured:data.featured===true,transferStatus:data.transferStatus==='confirmed'?'confirmed':'rumor',publishedAt:status==='published'?(old?.publishedAt||CMS_NOW()):''};
+ if(status!=='draft'&&kind==='transfer'&&!sourceUrl)cmsError('Une source HTTPS est obligatoire pour un transfert.');
+ if(status!=='draft'&&kind==='podcast'&&!audio&&!sourceUrl)cmsError('Ajoutez un audio ou un lien vers un episode.');
+ if(status!=='draft'&&kind==='event'&&!eventAt)cmsError('Date du rendez-vous obligatoire.');
+ return {kind,title,...publication,summary:CMS_TEXT(data.summary,800),body:CMS_TEXT(data.body,30000),sourceUrl,image:CMS_URL(data.image),audio,eventAt,expiresAt,featured:data.featured===true,transferStatus:data.transferStatus==='confirmed'?'confirmed':'rumor'};
 }
 function cmsDonationLink(key,value){
  const raw=CMS_TEXT(value,1500);if(!raw)return '';
@@ -90,6 +90,8 @@ function cmsCleanSettings(data){
  const cleaned={};for(const [key,def] of Object.entries(SITE_DEFAULTS)){
    if(!(key in data))continue;
    if(typeof def==='boolean')cleaned[key]=Boolean(data[key]);
+   else if(key==='siteUrl')cleaned[key]=studioSiteUrl(data[key]);
+   else if(key==='seoVerification'){const v=CMS_TEXT(data[key],200);if(v&&!/^[A-Za-z0-9_-]+$/.test(v))cmsError('Code de vérification invalide.');cleaned[key]=v;}
    else if(['donationPaypal','donationCashapp'].includes(key))cleaned[key]=cmsDonationLink(key,data[key]);
    else if(Object.hasOwn(CMS_SOCIAL_HOSTS,key))cleaned[key]=CMS_SOCIAL(key,data[key]);
    else if(['logo','sponsorLink'].includes(key))cleaned[key]=CMS_URL(data[key]);
@@ -97,25 +99,26 @@ function cmsCleanSettings(data){
    else cleaned[key]=CMS_TEXT(data[key],key==='about'?6000:600);
  }return cleaned;
 }
-function cmsOutputArticle(a,full=false){const {owner,content,createdAt,updatedAt,...rest}=a;const article={...rest,id:Number(a.id),access:a.access==='premium'?'premium':'public'};if(article.access==='premium'&&!full){article.body=[];article.video='';article.locked=true;}return article;}
+function cmsOutputArticle(a,full=false){const {owner,assignee,content,createdAt,updatedAt,...rest}=a;const article={...rest,id:Number(a.id),access:a.access==='premium'?'premium':'public'};if(article.access==='premium'&&!full){article.body=[];article.video='';article.locked=true;}return article;}
 const CMS_DEFAULT_CATEGORIES=['Haiti','International','Local','Chroniques','Football','Basketball','Tennis','Multisports'];
 async function cmsPublicData(env){
  const settings=await cmsSettings(env.DB);
  const articles=(await cmsList(env.DB,'articles')).filter(cmsPublicArticle).map(a=>cmsOutputArticle(a));
- const videos=(await cmsList(env.DB,'videos')).filter(v=>v.status==='published').map(({owner,updatedAt,...rest})=>rest);
+ const videos=(await cmsList(env.DB,'videos')).filter(cmsPublicArticle).map(studioPublicPost);
  const pages=(await cmsList(env.DB,'pages')).filter(p=>p.published).map(({id,title,content})=>({id,title,content}));
  const cats=(await cmsList(env.DB,'categories')).map(c=>c.name);
  const publicSettings=Object.fromEntries(Object.keys(SITE_DEFAULTS).map(k=>[k,settings[k]]));
- const sportsdesk=(await cmsList(env.DB,'sportsdesk')).filter(v=>v.status==='published').map(({owner,updatedAt,...rest})=>rest);
+ const sportsdesk=(await cmsList(env.DB,'sportsdesk')).filter(cmsPublicArticle).map(studioPublicPost);
  return {settings:publicSettings,articles,videos,sportsdesk,monetization:await monetizationPublic(env),pages,categories:[...new Set([...CMS_DEFAULT_CATEGORIES,...cats])]};
 }
 async function cmsAdminState(env,actor){
  const articleRows=await cmsList(env.DB,'articles');
- const articles=CMS_ADMIN(actor)?articleRows:articleRows.filter(a=>a.owner===actor.email);
+ const articles=CMS_ADMIN(actor)?articleRows:articleRows.filter(a=>studioEditorCanRead(a,actor));
  const categories=await cmsList(env.DB,'categories');
- const media=await cmsList(env.DB,'media');
- let result={actor,articles,categories,media,defaultCategories:CMS_DEFAULT_CATEGORIES};
- if(CMS_ADMIN(actor)){const metrics=(await env.DB.prepare('SELECT * FROM cms_metrics ORDER BY day DESC LIMIT 30').all()).results;result={...result,settings:await cmsSettings(env.DB),videos:await cmsList(env.DB,'videos'),sportsdesk:await cmsList(env.DB,'sportsdesk'),community_posts:await Promise.all((await cmsList(env.DB,'community_posts')).map(async entry=>entry.kind==='poll'?{...entry,result:await communityPollResult(env,entry,null)}:entry)),communityMembers:(await cmsList(env.DB,'community_members')).map(m=>({id:m.id,name:m.name,active:m.active!==false,createdAt:m.createdAt,premiumUntil:m.premiumUntil||'',supporterUntil:m.supporterUntil||''})),monetization:await cmsList(env.DB,'monetization'),commercial_requests:await cmsList(env.DB,'commercial_requests'),pages:await cmsList(env.DB,'pages'),comments:await cmsList(env.DB,'comments'),newsletter:await cmsList(env.DB,'newsletter'),metrics,users:actor.role==='owner'?await cmsList(env.DB,'users'):[],api:{football:!!env.API_FOOTBALL_KEY,multisport:!!env.SPORTSDB_API_KEY}}}
+ const media=(await cmsList(env.DB,'media')).filter(m=>CMS_ADMIN(actor)||!m.private);
+ const editorial_tasks=(await cmsList(env.DB,'editorial_tasks')).filter(t=>CMS_ADMIN(actor)||t.assignee===actor.email);
+ let result={actor,articles,categories,media,editorial_tasks,defaultCategories:CMS_DEFAULT_CATEGORIES};
+ if(CMS_ADMIN(actor)){const metrics=(await env.DB.prepare('SELECT * FROM cms_metrics ORDER BY day DESC LIMIT 30').all()).results;result={...result,settings:await cmsSettings(env.DB),videos:await cmsList(env.DB,'videos'),sportsdesk:await cmsList(env.DB,'sportsdesk'),community_posts:await Promise.all((await cmsList(env.DB,'community_posts')).map(async entry=>entry.kind==='poll'?{...entry,result:await communityPollResult(env,entry,null)}:entry)),communityMembers:(await cmsList(env.DB,'community_members')).map(m=>({id:m.id,name:m.name,active:m.active!==false,createdAt:m.createdAt,premiumUntil:m.premiumUntil||'',supporterUntil:m.supporterUntil||''})),monetization:await cmsList(env.DB,'monetization'),commercial_requests:await cmsList(env.DB,'commercial_requests'),pages:await cmsList(env.DB,'pages'),comments:await cmsList(env.DB,'comments'),newsletter:await cmsList(env.DB,'newsletter'),metrics,audience:await studioAudience(env),contributions:await cmsList(env.DB,'contributions'),users:(await cmsList(env.DB,'users')).filter(u=>!studioReservedEmail(u.email,env)&&(actor.role==='owner'||u.role==='editor')),team:[{email:actor.email,name:actor.name,active:true,role:actor.role},...([[env.CMS_OWNER_EMAIL,'Propriétaire','owner'],[env.CMS_DENIZARD_EMAIL,'Denizard Choumy','admin']].filter(([email])=>email&&CMS_EMAIL(email)!==actor.email).map(([email,name,role])=>({email:CMS_EMAIL(email),name,role,active:true}))),...(await cmsList(env.DB,'users')).filter(u=>u.active&&u.email!==actor.email&&!studioReservedEmail(u.email,env)).map(({email,name,role,active,specialty})=>({email,name,role,active,specialty}))],api:{football:!!env.API_FOOTBALL_KEY,multisport:!!env.SPORTSDB_API_KEY}}}
  return result;
 }
 const cmsRateCache=new Map();
@@ -133,6 +136,7 @@ async function cmsHandle(request,env){
      return new Response(m==='HEAD'?null:obj.body,{headers});
    }
    if(path==='/api/cms/public'&&m==='GET')return CMS_JSON(await cmsPublicData(env));
+   if(path==='/api/cms/audience'&&m==='POST')return await studioMetric(request,env);
    if(path==='/api/cms/view'&&m==='POST'){cmsSameOrigin(request);cmsRate(request,'view',60);await env.DB.prepare('INSERT INTO cms_metrics(day,views) VALUES(?,1) ON CONFLICT(day) DO UPDATE SET views=views+1').bind(CMS_NOW().slice(0,10)).run();return CMS_JSON({ok:true})}
    if(path==='/api/cms/comments'&&m==='GET'){
      const id=u.searchParams.get('article');const a=await cmsGet(env.DB,'articles',id||'');if(!a||!cmsPublicArticle(a)||a.access==='premium')return CMS_JSON({comments:[]});
@@ -180,19 +184,22 @@ async function cmsHandle(request,env){
      return CMS_JSON({ok:true});
    }
    if(!CMS_TYPES.has(type))cmsError('Ressource inconnue.',404);
-   if(!CMS_ADMIN(actor)&&!['articles','media'].includes(type))cmsError('Droits insuffisants.',403);
-   if(type==='users'&&actor.role!=='owner')cmsError('Réservé au propriétaire.',403);
+   if(!CMS_ADMIN(actor)&&!['articles','media','editorial_tasks'].includes(type))cmsError('Droits insuffisants.',403);
+   if(type==='users'&&!CMS_ADMIN(actor))cmsError('Réservé au propriétaire.',403);
    const old=id?await cmsGet(env.DB,type,id):null;
    if(id&&!old&&type!=='settings')cmsError('Élément introuvable.',404);
-   if(old&&!CMS_ADMIN(actor)&&old.owner!==actor.email)cmsError('Droits insuffisants.',403);
-   if(old&&type==='articles'&&!CMS_ADMIN(actor)&&cmsPublicArticle(old))cmsError('Un administrateur doit modifier un article publié.',403);
+   if(type==='users'&&old&&(studioReservedEmail(old.email,env)||(actor.role!=='owner'&&old.role!=='editor')))cmsError('Compte protégé.',403);
+   if(type==='editorial_tasks'&&!CMS_ADMIN(actor)&&(m==='DELETE'||!old||old.assignee!==actor.email))cmsError('Droits insuffisants.',403);
+   if(old&&!CMS_ADMIN(actor)&&type!=='editorial_tasks'&&!(type==='articles'&&studioEditorCanRead(old,actor))&&old.owner!==actor.email)cmsError('Droits insuffisants.',403);
+   if(old&&type==='articles'&&!CMS_ADMIN(actor)&&old.status!=='draft')cmsError('Un administrateur doit modifier un article publié.',403);
    if(m==='DELETE'){
+     if(type==='articles'&&!CMS_ADMIN(actor)&&old?.owner!==actor.email)cmsError('Seul le créateur ou un administrateur peut supprimer cet article.',403);
      if(!old||type==='settings')cmsError('Suppression impossible.',400);
      if(type==='media'&&env.BUCKET){const used=(await cmsList(env.DB,'articles')).some(a=>a.image===old.url||a.video===old.url);const videoUsed=(await cmsList(env.DB,'videos')).some(v=>v.image===old.url||v.url===old.url);const settings=await cmsSettings(env.DB);const deskUsed=(await cmsList(env.DB,'sportsdesk')).some(v=>v.image===old.url||v.audio===old.url);const commercialUsed=(await cmsList(env.DB,'monetization')).some(v=>v.image===old.url);if(used||videoUsed||deskUsed||commercialUsed||settings.logo===old.url)cmsError('Ce média est encore utilisé.');await env.BUCKET.delete(id);}
      await cmsDelete(env.DB,type,id);return CMS_JSON({ok:true});
    }
    const p=await cmsBody(request);let item;
-   if(type==='articles'){const newId=id||String(Date.now()*1000+crypto.getRandomValues(new Uint16Array(1))[0]%1000);const article=cmsArticle(p,actor,old);
+   if(type==='articles'){const newId=id||String(Date.now()*1000+crypto.getRandomValues(new Uint16Array(1))[0]%1000);const article=cmsArticle(p,actor,old);article.assignee=CMS_ADMIN(actor)?('assignee' in p?await studioAssignee(env,p.assignee,actor):old?.assignee||''):(old?.assignee||'');
      if(article.access==='premium'&&article.video){const media=/^\/media\/[a-f0-9-]{36}$/.test(article.video)?await cmsGet(env.DB,'media',article.video.slice(7)):null;if(!media?.private||media.mime!=='video/mp4')cmsError('Une vidéo Premium doit être un MP4 importé en mode privé.');}
      if(article.access!=='premium'&&/^\/media\/[a-f0-9-]{36}$/.test(article.video||'')){const media=await cmsGet(env.DB,'media',article.video.slice(7));if(media?.private)cmsError('Un média privé nécessite un article Premium.');}
      if(article.featuredPosition){const conflict=(await cmsList(env.DB,'articles')).find(a=>String(a.id)!==newId&&Number(a.featuredPosition)===article.featuredPosition);if(conflict)cmsError('Cette position est déjà attribuée. Libérez-la dans l’autre article avant de continuer.',409);}item=await cmsPut(env.DB,type,newId,article,old?.owner||actor.email)}
@@ -201,11 +208,13 @@ async function cmsHandle(request,env){
    else if(type==='community_posts'){const entry=communityPost(p,old);item=await cmsPut(env.DB,type,id||crypto.randomUUID(),entry,actor.email)}
    else if(type==='monetization'){const record=monetizationRecord(p);if(record.image.startsWith('/media/')){const m=await cmsGet(env.DB,'media',record.image.slice(7));if(!m||m.private||!m.mime.startsWith('image/'))cmsError('Choisissez une image publique de la médiathèque.');}item=await cmsPut(env.DB,type,id||crypto.randomUUID(),record,actor.email)}
    else if(type==='commercial_requests'){if(!old||!['new','contacted','closed'].includes(p.status))cmsError('Statut invalide.');const {id,owner,createdAt,updatedAt,...data}=old;item=await cmsPut(env.DB,type,id,{...data,status:p.status},owner)}
+   else if(type==='editorial_tasks'){const task=await studioTask(p,old,actor,env);item=await cmsPut(env.DB,type,id||crypto.randomUUID(),task,old?.owner||actor.email)}
+   else if(type==='contributions'){const entry=await studioContribution(p,env);item=await cmsPut(env.DB,type,id||crypto.randomUUID(),entry,old?.owner||actor.email)}
    else if(type==='categories'){const name=CMS_TEXT(p.name,80);if(!name)cmsError('Nom obligatoire.');item=await cmsPut(env.DB,type,id||crypto.randomUUID(),{name,description:CMS_TEXT(p.description,600)},actor.email)}
    else if(type==='pages'){const title=CMS_TEXT(p.title,180);if(!title)cmsError('Titre obligatoire.');item=await cmsPut(env.DB,type,id||crypto.randomUUID(),{title,content:CMS_TEXT(p.content,60000),published:!!p.published},actor.email)}
    else if(type==='settings'){const saved=await cmsSettings(env.DB);item=await cmsPut(env.DB,type,'site',{...Object.fromEntries(Object.keys(SITE_DEFAULTS).map(k=>[k,saved[k]])),...cmsCleanSettings(p)},actor.email)}
    else if(type==='comments'){if(!old||!['approved','rejected','pending'].includes(p.status))cmsError('Statut invalide.');const {id,owner,createdAt,updatedAt,...data}=old;item=await cmsPut(env.DB,type,id,{...data,status:p.status},owner)}
-   else if(type==='users'){const email=CMS_EMAIL(p.email||old?.email);if(!CMS_EMAIL_OK(email)||email===CMS_EMAIL(env.CMS_OWNER_EMAIL))cmsError('Adresse non autorisée.');if(old&&email!==old.email)cmsError('Créez un nouveau compte pour modifier son adresse.');const role=['admin','editor'].includes(p.role)?p.role:'editor';item=await cmsPut(env.DB,type,email,{email,role,name:CMS_TEXT(p.name,100),active:p.active!==false},actor.email)}
+   else if(type==='users'){const email=CMS_EMAIL(p.email||old?.email);if(!CMS_EMAIL_OK(email)||studioReservedEmail(email,env))cmsError('Adresse non autorisée.');if(old&&email!==old.email)cmsError('Créez un nouveau compte pour modifier son adresse.');if(!old&&await cmsGet(env.DB,'users',email))cmsError('Un compte existe déjà.',409);const role=['admin','editor'].includes(p.role)?p.role:'editor';if(role==='admin'&&actor.role!=='owner')cmsError('Seul le propriétaire peut nommer un administrateur.',403);const specialty=STUDIO_SPECIALTIES.includes(p.specialty)?p.specialty:'redacteur';item=await cmsPut(env.DB,type,email,{email,role,specialty,name:CMS_TEXT(p.name,100),active:p.active!==false},actor.email)}
    else cmsError('Opération non autorisée.',405);
    return CMS_JSON({item},id?200:201);
  }catch(e){return CMS_JSON({error:e.status?e.message:'Le serveur CMS a rencontré une erreur.'},e.status||500)}

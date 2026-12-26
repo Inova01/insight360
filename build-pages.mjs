@@ -13,6 +13,8 @@ function replaceOnce(text, from, to) {
 }
 let publicHtml = replaceOnce(html, '<a href="/admin" class="cms-admin-link">Espace rédaction</a>', '');
 publicHtml = replaceOnce(publicHtml, '<script src="cms-public.js"></script>', '');
+const pagesBase='https://inova01.github.io/insight360/';
+publicHtml=publicHtml.replace('</head>','<link rel="canonical" href="'+pagesBase+'"><meta property="og:title" content="Insight360 — Le sport, sans frontières."><meta property="og:description" content="Actualités, chroniques et résultats sportifs."><meta property="og:url" content="'+pagesBase+'"><meta property="og:type" content="website"></head>');
 const publicScores = replaceOnce(scores, "if(location.protocol!=='file:'){", 'if(false){');
 mkdirSync(out);
 // Only these explicitly listed public assets are included. No CMS, database,
@@ -26,4 +28,5 @@ writeFileSync(join(out,'sport-hub.js'),replaceOnce(readFileSync(join(dist,'sport
 writeFileSync(join(out,'community.js'),replaceOnce(readFileSync(join(dist,'community.js'),'utf8'),'const COMMUNITY_SERVER=true;','const COMMUNITY_SERVER=false;'));
 writeFileSync(join(out,'monetization.js'),replaceOnce(readFileSync(join(dist,'monetization.js'),'utf8'),'const MONETIZATION_SERVER=true;','const MONETIZATION_SERVER=false;'));
 writeFileSync(join(out, '.nojekyll'), '');
+writeFileSync(join(out,'sitemap.xml'),'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>'+pagesBase+'</loc></url></urlset>');
 console.log('Insight360: public static preview built.');
