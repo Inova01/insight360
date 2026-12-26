@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict';
+import {mkdtempSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import worker from './dist/server/index.js';
+import {createD1,createBucket} from './server/local-storage.mjs';
+const folder=mkdtempSync(join(tmpdir(),'insight360-cms-'));
+const env={DB:createD1(join(folder,'cms.sqlite')),BUCKET:createBucket(join(folder,'media')),CMS_OWNER_EMAIL:'owner@example.test'};
+const origin='https://site.test', owner='owner@example.test',editor='writer@example.test';
+let count=0;
+async function req(path,method='GET',body,actor,expected=200,customOrigin=origin){
+ const headers={Origin:customOrigin};if(actor){headers['oai-authenticated-user-id']='testuser';headers['oai-authenticated-user-email']=actor;}
+ if(body&&!(body instanceof FormData)){headers['Content-Type']='application/json';body=JSON.stringify(body)}
+ const r=await worker.fetch(new Request(origin+path,{method,headers,body}),env);
+ assert.equal(r.status,expected,path+' '+await r.clone().text());count++;return r.headers.get('content-type')?.includes('json')?r.json():r;
+}
+const A='/api/cms/';
+await req('/admin','GET',undefined,undefined,200);
+await req(A+'admin','GET',undefined,undefined,403);
+await req(A+'admin','GET',undefined,'stranger@example.test',403);
+assert.equal((await req(A+'session','GET',undefined,owner)).actor.role,'owner');
+await req(A+'users','POST',{email:editor,name:'Rédacteur',role:'editor'},owner,201);
+const draft=(await req(A+'articles','POST',{title:'Article brouillon',content:'Texte privé',status:'published'},editor,201)).item;
+assert.equal(draft.status,'draft');
+assert.equal((await req(A+'public')).articles.length,0);
+const pub=(await req(A+'articles','POST',{title:'Article public',content:'## Introduction\nUn vrai contenu.\n\nAutre paragraphe.',status:'published',featured:true,category:'Football',seoTitle:'Test SEO',image:'javascript:alert(1)'},owner,201)).item;
+assert.equal(pub.image,'');assert.equal(pub.status,'published');
+assert.equal((await req(A+'public')).articles.length,1);
+assert.equal((await req(A+'public')).articles[0].title,'Article public');
+const seo=await req('/?article='+pub.id);assert((await seo.text()).includes('<title>Test SEO</title>'));
+await req(A+'articles/'+pub.id,'POST',{title:'Tentative',content:'X',status:'published'},editor,403);
+await req(A+'users','POST',{email:'oops@example.test',role:'admin'},editor,403);
+await req(A+'settings/site','POST',{title:'Blocage CSRF'},owner,403,'https://evil.test');
+await req(A+'settings/site','POST',{title:'Insight360 Studio',showDemo:false},owner,200);
+assert.equal((await req(A+'public')).settings.title,'Insight360 Studio');
+await req(A+'pages','POST',{title:'Notre rédaction',content:'Équipe éditoriale',published:true},owner,201);
+assert.equal((await req(A+'public')).pages.length,1);
+await req(A+'categories','POST',{name:'Cyclisme'},owner,201);
+assert((await req(A+'public')).categories.includes('Cyclisme'));
+const scheduled=(await req(A+'articles','POST',{title:'Programmé',content:'Texte',status:'scheduled',publishAt:'2099-01-01T12:00:00Z'},owner,201)).item;
+assert.equal((await req(A+'public')).articles.length,1);
+await req(A+'comments','POST',{article:pub.id,name:'Lecteur',text:'Merci'},undefined,200);
+assert.equal((await req(A+'comments?article='+pub.id)).comments.length,0);
+const admin=await req(A+'admin','GET',undefined,owner);
+await req(A+'comments/'+admin.comments[0].id,'POST',{status:'approved'},owner,200);
+assert.equal((await req(A+'comments?article='+pub.id)).comments.length,1);
+await req(A+'newsletter','POST',{email:'reader@example.test',consent:true},undefined,200);
+await req(A+'view','POST',{},undefined,200);
+const form=new FormData();form.append('file',new Blob([new Uint8Array([137,80,78,71,13,10,26,10])],{type:'image/png'}),'example.png');
+const media=(await req(A+'upload','POST',form,owner,201)).item;const mediaResp=await req(media.url);assert.equal(mediaResp.headers.get('content-type'),'image/png');
+assert.equal((await req(A+'admin','GET',undefined,owner)).metrics[0].views,1);
+assert.equal((await req(A+'admin','GET',undefined,owner)).newsletter.length,1);
+await req(A+'backup','GET',undefined,editor,403);
+assert((await req(A+'backup','GET',undefined,owner)).articles.length>=3);
+await req(A+'articles/'+scheduled.id,'DELETE',undefined,owner,200);
+env.DB.sqlite.close();env.DB=createD1(join(folder,'cms.sqlite'));assert.equal((await req(A+'public')).articles[0].title,'Article public');
+console.log('PASS:',count,'CMS checks — persistent SQLite, roles, drafts, published articles, schedules, media, comments, newsletter, SEO, settings, analytics, backup, CSRF.');

@@ -1,0 +1,19 @@
+# Donnees et secrets
+.env
+.env.*
+!.env.example
+local-data/
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.log
+.openai/
+# Sorties generees (les fichiers HTML, CSS et JS de dist/ restent sources)
+dist/server/
+dist/drizzle/
+dist/.openai/
+node_modules/
+coverage/
+.DS_Store
+Thumbs.db

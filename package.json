@@ -1,0 +1,17 @@
+{
+  "name": "insight360",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Insight360 - media sportif et studio editorial",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node build-worker.mjs",
+    "prestart": "npm run build",
+    "start": "node local-server.mjs",
+    "start:env": "node build-worker.mjs && node --env-file=.env local-server.mjs",
+    "test": "npm run build && node verify.cjs && node verify-scores.mjs && node verify-cms.mjs"
+  }
+}

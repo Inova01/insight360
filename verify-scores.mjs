@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {normalizeFootball,normalizeSportsDB,makeWorker} from './server/scores-worker.mjs';
+const football={fixture:{id:1,date:'2026-12-18T15:00:00+00:00',status:{short:'1H',elapsed:22}},league:{name:'Premier League',country:'England'},teams:{home:{name:'Example A'},away:{name:'Example B'}},goals:{home:1,away:0}};
+const f=normalizeFootball(football);assert.equal(f.status,'live');assert.equal(f.homeScore,1);assert.equal(f.awayScore,0);assert.equal(f.time,'15:00');
+const d=normalizeSportsDB({idEvent:'2',strLeague:'NBA',dateEvent:'2026-12-18',strStatus:'Match Finished',strHomeTeam:'Test A',strAwayTeam:'Test B',intHomeScore:'100',intAwayScore:'99'});assert.equal(d.status,'finished');assert.equal(d.homeScore,'100');
+let seen=[];
+globalThis.fetch=async (url,opts)=>{seen.push([url,opts]);if(String(url).includes('api-sports.io'))return Response.json({response:[football],errors:[]});return Response.json({events:[{idEvent:'2',strHomeTeam:'Test A',strAwayTeam:'Test B',dateEvent:'2026-12-18',strSport:'Basketball',strLeague:'NBA',strStatus:'Match Finished',intHomeScore:'100',intAwayScore:'99'}]})};
+const worker=makeWorker({'/index.html':['<h1>Insight360</h1>','text/html']});
+let r=await worker.fetch(new Request('https://site.test/api/scores?date=2026-12-18&sport=Soccer'),{API_FOOTBALL_KEY:'mock_secret'});let j=await r.json();assert.equal(j.coverage,'football');assert.equal(j.matches[0].awayScore,0);assert.equal(seen[0][1].headers['x-apisports-key'],'mock_secret');assert(!JSON.stringify(j).includes('mock_secret'));
+r=await worker.fetch(new Request('https://site.test/api/scores?date=2026-12-18&sport=Soccer&league=English%20Premier%20League'),{API_FOOTBALL_KEY:'mock_secret'});j=await r.json();assert.equal(j.matches.length,1);assert.equal(seen.length,1);
+r=await worker.fetch(new Request('https://site.test/api/scores?date=2026-12-18&sport=Basketball'));j=await r.json();assert.equal(j.coverage,'free');assert.equal(j.matches[0].league,'NBA');assert(seen[1][0].includes('/123/eventsday.php'));
+r=await worker.fetch(new Request('https://site.test/api/scores?date=bad'));assert.equal(r.status,400);
+r=await worker.fetch(new Request('https://site.test/'));assert.equal(await r.text(),'<h1>Insight360</h1>');
+console.log('PASS: provider mapping, live status, zero scores, server-only key, competition filter, cache, multisport free access, invalid query and site asset delivery.');
