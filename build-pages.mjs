@@ -22,6 +22,8 @@ mkdirSync(out);
 for (const file of ['profile.css','profile.js','style.css','expanded.css','scores.css','cms-public.css','content.js','app-v2.js','featured-carousel.js','featured-carousel.css','video-links.js','videos.js','videos.css','videos.json','support.js','support.css','responsive.css','donations.json','sport-data.js','sport-hub.css','sportsdesk.json','community.css','community.json','monetization.css','monetization.json','articles.json']) {
   copyFileSync(join(dist, file), join(out, file));
 }
+mkdirSync(join(out,'assets'));
+for(const key of ['portrait','professional','radio','football','terrain']){const file='assets/denizard-'+key+'.jpg';copyFileSync(join(dist,file),join(out,file));}
 writeFileSync(join(out, 'index.html'), publicHtml);
 writeFileSync(join(out, 'scores.js'), publicScores);
 writeFileSync(join(out,'sport-hub.js'),replaceOnce(readFileSync(join(dist,'sport-hub.js'),'utf8'),'const USE_SERVER=true;','const USE_SERVER=false;'));

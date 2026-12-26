@@ -1,9 +1,10 @@
 const CMS_TYPES = new Set(['articles','videos','sportsdesk','community_posts','monetization','commercial_requests','editorial_tasks','contributions','categories','media','pages','comments','newsletter','users','settings']);
+const CMS_PROFILE_ASSETS = {profilePortrait:'assets/denizard-portrait.jpg', profileProfessional:'assets/denizard-professional.jpg', profileRadio:'assets/denizard-radio.jpg', profileFootball:'assets/denizard-football.jpg', profileTerrain:'assets/denizard-terrain.jpg'};
 const SITE_DEFAULTS = {
  title:'Insight360', tagline:'Le sport, sans frontières.', intro:'Des terrains de quartier aux plus grandes arènes. Les histoires, la passion et le regard qui font la différence.',
  about:'Le regard de Denizard Choumy, journaliste et chroniqueur sportif, sur Haïti, le sport international et la vie sportive locale.',
  accent:'#ed322d', logo:'', facebook:'https://www.facebook.com/share/18rPwaiNeu/?mibextid=wwXIfr', x:'https://x.com/insigh360?s=11', tiktok:'https://www.tiktok.com/@mydenizard01', seoTitle:'Insight360 — Denizard Choumy', siteUrl:'',seoIndex:true,seoVerification:'',seoDescription:'Le sport haïtien et international, actualités, analyses, chroniques et résultats.',
- footer:'Haïti au cœur. Le monde en jeu.', showDemo:true, scores:true, comments:true, newsletter:true, sponsorName:'', sponsorText:'', sponsorLink:'', donationMessage:'', donationBeneficiary:'', donationUnibankUsd:'', donationUnibankHtg:'', donationSogebankUsd:'', donationSogebankHtg:'', profilePortrait:'', profileTerrain:'', profileFootball:'', profileRadio:'', profileProfessional:'', donationPaypal:'', donationZelle:'', donationCashapp:'', donationWesternunion:'', donationMoncash:'', donationNatcash:'', donationSogebank:'', donationUnibank:'', donationBnc:''
+ footer:'Haïti au cœur. Le monde en jeu.', showDemo:true, scores:true, comments:true, newsletter:true, sponsorName:'', sponsorText:'', sponsorLink:'', donationMessage:'', donationBeneficiary:'', donationUnibankUsd:'', donationUnibankHtg:'', donationSogebankUsd:'', donationSogebankHtg:'', ...CMS_PROFILE_ASSETS, donationPaypal:'', donationZelle:'', donationCashapp:'', donationWesternunion:'', donationMoncash:'', donationNatcash:'', donationSogebank:'', donationUnibank:'', donationBnc:''
 };
 const CMS_EMAIL = s => String(s||'').trim().toLowerCase();
 const CMS_EMAIL_OK = s => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s) && s.length <= 254;
@@ -98,7 +99,8 @@ function cmsCleanSettings(data){
    else if(key==='seoVerification'){const v=CMS_TEXT(data[key],200);if(v&&!/^[A-Za-z0-9_-]+$/.test(v))cmsError('Code de vérification invalide.');cleaned[key]=v;}
    else if(['donationPaypal','donationCashapp'].includes(key))cleaned[key]=cmsDonationLink(key,data[key]);
    else if(Object.hasOwn(CMS_SOCIAL_HOSTS,key))cleaned[key]=CMS_SOCIAL(key,data[key]);
-   else if(['logo','sponsorLink','profilePortrait','profileTerrain','profileFootball','profileRadio','profileProfessional'].includes(key))cleaned[key]=CMS_URL(data[key]);
+   else if(Object.hasOwn(CMS_PROFILE_ASSETS,key))cleaned[key]=data[key]===CMS_PROFILE_ASSETS[key]?data[key]:CMS_URL(data[key]);
+   else if(['logo','sponsorLink'].includes(key))cleaned[key]=CMS_URL(data[key]);
    else if(key==='accent')cleaned[key]=/^#[a-fA-F0-9]{6}$/.test(data[key])?data[key]:def;
    else cleaned[key]=CMS_TEXT(data[key],key==='about'?6000:600);
  }return cleaned;
@@ -199,7 +201,7 @@ async function cmsHandle(request,env){
    if(m==='DELETE'){
      if(type==='articles'&&!CMS_ADMIN(actor)&&old?.owner!==actor.email)cmsError('Seul le créateur ou un administrateur peut supprimer cet article.',403);
      if(!old||type==='settings')cmsError('Suppression impossible.',400);
-     if(type==='media'&&env.BUCKET){const used=(await cmsList(env.DB,'articles')).some(a=>a.image===old.url||a.video===old.url);const videoUsed=(await cmsList(env.DB,'videos')).some(v=>v.image===old.url||v.url===old.url);const settings=await cmsSettings(env.DB);const deskUsed=(await cmsList(env.DB,'sportsdesk')).some(v=>v.image===old.url||v.audio===old.url);const commercialUsed=(await cmsList(env.DB,'monetization')).some(v=>v.image===old.url);if(used||videoUsed||deskUsed||commercialUsed||settings.logo===old.url)cmsError('Ce média est encore utilisé.');await env.BUCKET.delete(id);}
+     if(type==='media'&&env.BUCKET){const used=(await cmsList(env.DB,'articles')).some(a=>a.image===old.url||a.video===old.url);const videoUsed=(await cmsList(env.DB,'videos')).some(v=>v.image===old.url||v.url===old.url);const settings=await cmsSettings(env.DB);const deskUsed=(await cmsList(env.DB,'sportsdesk')).some(v=>v.image===old.url||v.audio===old.url);const commercialUsed=(await cmsList(env.DB,'monetization')).some(v=>v.image===old.url);if(used||videoUsed||deskUsed||commercialUsed||settings.logo===old.url||Object.keys(CMS_PROFILE_ASSETS).some(k=>settings[k]===old.url))cmsError('Ce média est encore utilisé.');await env.BUCKET.delete(id);}
      await cmsDelete(env.DB,type,id);return CMS_JSON({ok:true});
    }
    const p=await cmsBody(request);let item;

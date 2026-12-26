@@ -80,7 +80,7 @@ export function makeWorker(assets){
    }
    const file=u.pathname==='/'?assets['/index.html']:u.pathname==='/admin'||u.pathname==='/admin/'?assets['/admin.html']:assets[u.pathname];
    if(!file)return new Response('Not found',{status:404});
-   let content=file[0];
+   let content=file[2]?Uint8Array.from(atob(file[0]),c=>c.charCodeAt(0)):file[0];
    if(u.pathname==='/'&&env.DB&&typeof cmsSettings==='function'){
      try{
        const s=await cmsSettings(env.DB),id=u.searchParams.get('article'),a=id?await cmsGet(env.DB,'articles',id):null;
