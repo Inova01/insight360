@@ -4,13 +4,7 @@ const safeUrl=s=>{if(/^\/media\/[a-f0-9-]{36}$/.test(s||''))return s;try{const u
 let publicData;
 async function post(path,body){const r=await fetch('/api/cms/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error||'Une erreur est survenue.');return d}
 function setText(sel,txt){const n=qs(sel);if(n&&typeof txt==='string')n.textContent=txt}
-function renderFeatured(a){
- const lead=qs('.lead-grid');if(!lead)return;
- if(!a.length){lead.innerHTML='<div class="cms-empty-lead"><h2>Les nouvelles publications arrivent bientôt.</h2><p>Retrouvez les prochains articles de la rédaction Insight360.</p></div>';return}
- const top=[...a].sort((x,y)=>Number(!!y.featured)-Number(!!x.featured)).slice(0,3);
- const hero=top[0],cards=top.slice(1);
- lead.innerHTML=`<button class="hero story-open" data-id="${hero.id}"><img src="${esc(cmsCover(hero,1400))}" alt=""><div class="hero-shade"></div><div class="hero-top"><span class="tag">À LA UNE</span><span class="image-caption">${esc(hero.category)}</span></div><div class="hero-copy"><span class="kicker">${esc(hero.sport)}</span><h2>${esc(hero.title)}</h2><p>${esc(hero.desc)}</p><div class="hero-bottom"><span>${esc(hero.author||'Insight360')} · ${hero.time} min de lecture</span></div></div></button>`+(cards.length?`<div class="side-stories">${cards.map(x=>`<button class="side-story story-open" data-id="${x.id}"><img src="${esc(cmsCover(x))}" alt=""><div class="side-shade"></div><div class="side-copy"><span class="tag white">${esc(x.category)}</span><h2>${esc(x.title)}</h2><span class="story-meta">${esc(x.sport)} · ${x.time} MIN</span></div></button>`).join('')}</div>`:'');
-}
+function renderFeatured(a){window.insightFeatured.render(a);}
 function renderPublic(data){
  publicData=data;const s=data.settings,a=data.articles;
  if(s.accent)document.documentElement.style.setProperty('--red',s.accent);

@@ -42,6 +42,10 @@ function cmsArticle(data,actor,old){
  const title=CMS_TEXT(data.title,180), content=CMS_TEXT(data.content,60000);
  if(!title||!content)cmsError('Le titre et le texte sont obligatoires.');
  let status=['draft','published','scheduled'].includes(data.status)?data.status:'draft';
+ const requestedPosition=Number(data.featuredPosition||0);
+ if(CMS_ADMIN(actor)&&(!Number.isInteger(requestedPosition)||requestedPosition<0||requestedPosition>5))cmsError('Choisissez une position de 1 à 5.');
+ const featuredPosition=CMS_ADMIN(actor)?requestedPosition:0;
+ const featured=CMS_ADMIN(actor)&&(featuredPosition>0||(!('featuredPosition' in data)&&Boolean(data.featured)));
  if(!CMS_ADMIN(actor))status='draft';
  let publishAt='';if(status==='scheduled'){const d=new Date(data.publishAt);if(!Number.isFinite(+d))cmsError('Date de publication invalide.');publishAt=d.toISOString();}
  if(status==='published')publishAt=old?.publishAt||CMS_NOW();
@@ -49,7 +53,7 @@ function cmsArticle(data,actor,old){
    const lines=p.split('\n');if(lines[0].startsWith('## '))return [lines[0].slice(3),lines.slice(1).join('\n')];
    return [i===0?'Introduction':'',p];
  });
- return {title,desc:CMS_TEXT(data.desc,600),category:CMS_TEXT(data.category,80)||'International',sport:CMS_TEXT(data.sport,80)||'Sport',topic:CMS_TEXT(data.topic,80)||'Actualité',blog:data.blog!==false,featured:CMS_ADMIN(actor)&&Boolean(data.featured),status,publishAt,content,body:sections,time:Math.max(1,Math.ceil(content.split(/\s+/).length/200)),photo:'stadium',image:CMS_URL(data.image),video:CMS_URL(data.video),author:CMS_TEXT(data.author,100)||actor.name,seoTitle:CMS_TEXT(data.seoTitle,180),seoDescription:CMS_TEXT(data.seoDescription,500),demo:false};
+ return {title,desc:CMS_TEXT(data.desc,600),category:CMS_TEXT(data.category,80)||'International',sport:CMS_TEXT(data.sport,80)||'Sport',topic:CMS_TEXT(data.topic,80)||'Actualité',blog:data.blog!==false,featured,featuredPosition,status,publishAt,content,body:sections,time:Math.max(1,Math.ceil(content.split(/\s+/).length/200)),photo:'stadium',image:CMS_URL(data.image),video:CMS_URL(data.video),author:CMS_TEXT(data.author,100)||actor.name,seoTitle:CMS_TEXT(data.seoTitle,180),seoDescription:CMS_TEXT(data.seoDescription,500),demo:false};
 }
 function cmsCleanSettings(data){
  const cleaned={};for(const [key,def] of Object.entries(SITE_DEFAULTS)){
@@ -143,7 +147,7 @@ async function cmsHandle(request,env){
      await cmsDelete(env.DB,type,id);return CMS_JSON({ok:true});
    }
    const p=await cmsBody(request);let item;
-   if(type==='articles'){const newId=id||String(Date.now()*1000+crypto.getRandomValues(new Uint16Array(1))[0]%1000);item=await cmsPut(env.DB,type,newId,cmsArticle(p,actor,old),old?.owner||actor.email)}
+   if(type==='articles'){const newId=id||String(Date.now()*1000+crypto.getRandomValues(new Uint16Array(1))[0]%1000);const article=cmsArticle(p,actor,old);if(article.featuredPosition){const conflict=(await cmsList(env.DB,'articles')).find(a=>String(a.id)!==newId&&Number(a.featuredPosition)===article.featuredPosition);if(conflict)cmsError('Cette position est déjà attribuée. Libérez-la dans l’autre article avant de continuer.',409);}item=await cmsPut(env.DB,type,newId,article,old?.owner||actor.email)}
    else if(type==='categories'){const name=CMS_TEXT(p.name,80);if(!name)cmsError('Nom obligatoire.');item=await cmsPut(env.DB,type,id||crypto.randomUUID(),{name,description:CMS_TEXT(p.description,600)},actor.email)}
    else if(type==='pages'){const title=CMS_TEXT(p.title,180);if(!title)cmsError('Titre obligatoire.');item=await cmsPut(env.DB,type,id||crypto.randomUUID(),{title,content:CMS_TEXT(p.content,60000),published:!!p.published},actor.email)}
    else if(type==='settings'){const saved=await cmsSettings(env.DB);item=await cmsPut(env.DB,type,'site',{...Object.fromEntries(Object.keys(SITE_DEFAULTS).map(k=>[k,saved[k]])),...cmsCleanSettings(p)},actor.email)}

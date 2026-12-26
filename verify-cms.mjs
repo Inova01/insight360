@@ -67,4 +67,14 @@ await req(A+'backup','GET',undefined,editor,403);
 assert((await req(A+'backup','GET',undefined,owner)).articles.length>=3);
 await req(A+'articles/'+scheduled.id,'DELETE',undefined,owner,200);
 env.DB.sqlite.close();env.DB=createD1(join(folder,'cms.sqlite'));assert.equal((await req(A+'public')).articles[0].title,'Article public');
+
+const pinned=[];
+for(let i=1;i<=5;i++){const a=(await req(A+'articles','POST',{title:'Position '+i,content:'Article de test',status:'published',featuredPosition:i},owner,201)).item;assert.equal(a.featuredPosition,i);assert.equal(a.featured,true);pinned.push(a);}
+await req(A+'articles','POST',{title:'Collision',content:'Article',status:'published',featuredPosition:2},owner,409);
+await req(A+'articles','POST',{title:'Hors limites',content:'Article',status:'published',featuredPosition:6},owner,400);
+const unauthorized=(await req(A+'articles','POST',{title:'Redacteur',content:'Texte',status:'published',featuredPosition:1},editor,201)).item;
+assert.equal(unauthorized.featuredPosition,0);assert.equal(unauthorized.featured,false);assert.equal(unauthorized.status,'draft');
+await req(A+'articles/'+pinned[1].id,'POST',{title:'Position liberee',content:'Texte',status:'published',featuredPosition:0},owner,200);
+const replacement=(await req(A+'articles','POST',{title:'Remplacement',content:'Texte',status:'published',featuredPosition:2},owner,201)).item;
+assert.equal(replacement.featuredPosition,2);
 console.log('PASS:',count,'CMS checks — persistent SQLite, roles, drafts, published articles, schedules, media, comments, newsletter, SEO, settings, analytics, backup, CSRF.');
