@@ -20,7 +20,7 @@ function renderPublic(data){
  const logo=safeUrl(s.logo);
  document.querySelectorAll('a.brand').forEach(b=>{if(logo)b.innerHTML=`<img class="cms-logo" src="${esc(logo)}" alt="${esc(s.title)}">`;else if(s.title!=='Insight360')b.textContent=s.title;});
  const ap=qs('#apropos .about-copy');if(ap){const p=ap.querySelector('p');if(p)p.textContent=s.about;}
- document.querySelectorAll('a[href*="facebook.com"]').forEach(n=>{const link=safeUrl(s.facebook);if(link)n.href=link;else n.hidden=true});
+ document.querySelectorAll('a[data-social]').forEach(n=>{const link=safeUrl(s[n.dataset.social]);n.hidden=!link;if(link)n.href=link;else n.removeAttribute('href')});
  const result=qs('#match-center');if(result&&!s.scores){result.hidden=true;document.querySelectorAll('a[href="#resultats"],a[href="#match-center"]').forEach(n=>n.hidden=true)}
  if(a.length||!s.showDemo){
    articles.splice(0,articles.length,...a);renderFeatured(a);const edition=qs('.edition>span:first-child');if(edition)edition.textContent='INSIGHT360 · PUBLICATIONS ÉDITORIALES';

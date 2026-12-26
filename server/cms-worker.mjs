@@ -2,7 +2,7 @@ const CMS_TYPES = new Set(['articles','categories','media','pages','comments','n
 const SITE_DEFAULTS = {
  title:'Insight360', tagline:'Le sport, sans frontières.', intro:'Des terrains de quartier aux plus grandes arènes. Les histoires, la passion et le regard qui font la différence.',
  about:'Le regard de Denizard Choumy, journaliste et chroniqueur sportif, sur Haïti, le sport international et la vie sportive locale.',
- accent:'#ed322d', logo:'', facebook:'https://www.facebook.com/denizard.denizard.5', seoTitle:'Insight360 — Denizard Choumy', seoDescription:'Le sport haïtien et international, actualités, analyses, chroniques et résultats.',
+ accent:'#ed322d', logo:'', facebook:'https://www.facebook.com/share/18rPwaiNeu/?mibextid=wwXIfr', x:'https://x.com/insigh360?s=11', tiktok:'https://www.tiktok.com/@mydenizard01', seoTitle:'Insight360 — Denizard Choumy', seoDescription:'Le sport haïtien et international, actualités, analyses, chroniques et résultats.',
  footer:'Haïti au cœur. Le monde en jeu.', showDemo:true, scores:true, comments:true, newsletter:true, sponsorName:'', sponsorText:'', sponsorLink:''
 };
 const CMS_EMAIL = s => String(s||'').trim().toLowerCase();
@@ -11,6 +11,12 @@ const CMS_NOW = ()=>new Date().toISOString();
 const CMS_ADMIN = actor=>actor && ['owner','admin'].includes(actor.role);
 const CMS_TEXT = (v,max=5000)=>String(v??'').trim().slice(0,max);
 const CMS_URL = v=>{const s=CMS_TEXT(v,1500);if(/^\/media\/[a-f0-9-]{36}$/.test(s))return s;try {const u=new URL(s);return u.protocol==='https:'?u.href:'';}catch{return '';}};
+const CMS_SOCIAL_HOSTS={facebook:['facebook.com'],x:['x.com','twitter.com'],tiktok:['tiktok.com']};
+function CMS_SOCIAL(key,value){
+ try{const url=new URL(CMS_TEXT(value,1500));const host=url.hostname.toLowerCase();
+  return url.protocol==='https:'&&!url.username&&!url.password&&CMS_SOCIAL_HOSTS[key].some(h=>host===h||host.endsWith('.'+h))?url.href:'';
+ }catch{return '';}
+}
 const CMS_JSON = (data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 function cmsError(message,status=400){const e=new Error(message);e.status=status;throw e}
 function cmsRow(r){return r?{...JSON.parse(r.data),id:r.id,createdAt:r.created_at,updatedAt:r.updated_at,owner:r.owner}:null}
@@ -49,7 +55,8 @@ function cmsCleanSettings(data){
  const cleaned={};for(const [key,def] of Object.entries(SITE_DEFAULTS)){
    if(!(key in data))continue;
    if(typeof def==='boolean')cleaned[key]=Boolean(data[key]);
-   else if(['logo','facebook','sponsorLink'].includes(key))cleaned[key]=CMS_URL(data[key]);
+   else if(Object.hasOwn(CMS_SOCIAL_HOSTS,key))cleaned[key]=CMS_SOCIAL(key,data[key]);
+   else if(['logo','sponsorLink'].includes(key))cleaned[key]=CMS_URL(data[key]);
    else if(key==='accent')cleaned[key]=/^#[a-fA-F0-9]{6}$/.test(data[key])?data[key]:def;
    else cleaned[key]=CMS_TEXT(data[key],key==='about'?6000:600);
  }return cleaned;
