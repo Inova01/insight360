@@ -6,7 +6,7 @@ import { Readable } from 'node:stream';
 import worker from './dist/server/index.js';
 import {createD1,createBucket} from './server/local-storage.mjs';
 const root=dirname(fileURLToPath(import.meta.url)),data=join(root,'local-data');mkdirSync(data,{recursive:true});
-const owner='owner@local.insight360.test', env={DB:createD1(join(data,'cms.sqlite')),BUCKET:createBucket(join(data,'media')),CMS_OWNER_EMAIL:owner,API_FOOTBALL_KEY:process.env.API_FOOTBALL_KEY,SPORTSDB_API_KEY:process.env.SPORTSDB_API_KEY};
+const owner='owner@local.insight360.test', env={DB:createD1(join(data,'cms.sqlite')),BUCKET:createBucket(join(data,'media')),CMS_OWNER_EMAIL:owner,COMMUNITY_LOCAL:"1",API_FOOTBALL_KEY:process.env.API_FOOTBALL_KEY,SPORTSDB_API_KEY:process.env.SPORTSDB_API_KEY};
 const port=Number(process.env.PORT||8784),host='127.0.0.1';
 const server=http.createServer(async(req,res)=>{
  try{

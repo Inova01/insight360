@@ -8,7 +8,7 @@ img,video,iframe{max-width:100%}
 .results-list,.results-sports,.results-sidebar,.results-filters,.match-tabs,.ticker>div{min-width:0;max-width:100%}
 .results-match-teams,.results-team{min-width:0}.results-team span{min-width:0;overflow-wrap:anywhere}
 .tv-header h2{font-family:'Barlow Condensed','Arial Narrow',Impact,sans-serif;letter-spacing:-.02em}
-@media(max-width:1400px){
+@media(max-width:1500px){
  header{height:84px;position:relative;gap:15px}.byline,.header-contact{display:none}header>.icon-button:not(.mobile-menu){margin-left:auto}.mobile-menu{display:block;font-size:24px}
  header nav{display:none;position:absolute;top:100%;left:0;right:0;z-index:20;background:var(--paper);margin:0;padding:12px 18px;box-shadow:0 10px 15px #0002;height:auto;max-height:75vh;overflow-y:auto;align-items:stretch}header nav.open{display:flex;flex-direction:column;gap:0}header nav a{padding:14px 8px;height:auto;border-bottom:1px solid var(--line);font-size:14px}header nav a.active:after{height:2px;left:8px;width:40px}
  .footer-main{flex-wrap:wrap;gap:14px 22px}.footer-main>div{order:3;width:100%;margin:0}.footer-social{order:4;width:100%}

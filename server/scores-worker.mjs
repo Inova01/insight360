@@ -66,6 +66,7 @@ export async function scores(params,env={}){
 export function makeWorker(assets){
  return {async fetch(request,env={}){
    const u=new URL(request.url);
+   if(typeof communityHandle==='function'){const publicCommunity=await communityHandle(request,env);if(publicCommunity)return publicCommunity;}
    if(typeof cmsHandle==='function'){const handled=await cmsHandle(request,env);if(handled)return handled;}
    if(request.method!=='GET'&&request.method!=='HEAD')return new Response('Method not allowed',{status:405});
    if(u.pathname==='/api/sport-data'){

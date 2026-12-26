@@ -134,5 +134,6 @@
   function shift(n){const d=new Date(dateInput.value+'T12:00:00Z');if(!Number.isFinite(+d))return;d.setUTCDate(d.getUTCDate()+n);dateInput.value=d.toISOString().slice(0,10);load()}
   $('#results-prev').onclick=()=>shift(-1);$('#results-next').onclick=()=>shift(1);
   $('#results-today').onclick=()=>{dateInput.value=day();load()};dateInput.onchange=()=>{if(dateInput.value)load()};$('#results-refresh').onclick=()=>{if(dateInput.value)load()};
+  window.insightScores={openLeague(name){const q=norm(name);let found=null;for(const [sportId,items] of Object.entries(presets)){const match=items.find(([id,label])=>norm(id)===q||norm(label)===q);if(match){found={sportId,id:match[0]};if(sportId)break;}}sport=found?.sportId||'';league=found?.id||name;$('#results-search').value='';renderSportButtons();setLeague(league);document.querySelector('#tab-scores')?.click();document.querySelector('#resultats')?.scrollIntoView({behavior:'smooth',block:'start'});}};
   renderSportButtons();renderPresets();load();
 })();
