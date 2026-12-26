@@ -8,6 +8,7 @@ function renderFeatured(a){window.insightFeatured.render(a);}
 function renderPublic(data){
  publicData=data;const s=data.settings,a=data.articles;
  window.insightTV?.render(data.videos||[],true);
+ window.insightSportHub?.render(data.sportsdesk||[],true);
  window.insightSupport?.render(s,true);
  if(s.accent)document.documentElement.style.setProperty('--red',s.accent);
  if(s.seoTitle)document.title=s.seoTitle;

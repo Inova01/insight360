@@ -68,8 +68,9 @@
     const time=typeof m.time==='string' && /^\d{2}:\d{2}/.test(m.time)?m.time.slice(0,5):'';
     const detail=m.status==='live'&&Number.isFinite(m.minute)?m.minute+"′":time;
     const hasScore=m.status!=='scheduled'&&(validScore(m.homeScore)||validScore(m.awayScore));
-    return `<div class="results-match"><div class="results-match-status ${esc(m.status)}">${esc(label)}${detail?`<br>${esc(detail)}`:''}</div><div class="results-match-teams">${team(m.home,m.homeLogo)}${m.away?team(m.away,m.awayLogo):''}</div><div class="results-match-scores"><span>${hasScore?score(m.homeScore):'–'}</span>${m.away?`<span>${hasScore?score(m.awayScore):'–'}</span>`:''}</div></div>`;
+    return `<div class="results-match"><div class="results-match-status ${esc(m.status)}">${esc(label)}${detail?`<br>${esc(detail)}`:''}</div><div class="results-match-teams">${team(m.home,m.homeLogo)}${m.away?team(m.away,m.awayLogo):''}</div><div class="results-match-scores"><span>${hasScore?score(m.homeScore):'–'}</span>${m.away?`<span>${hasScore?score(m.awayScore):'–'}</span>`:''}</div>${/^\d{1,12}$/.test(String(m.id))?`<button type="button" class="results-stat-link" data-match-stats="${esc(m.id)}" data-home="${esc(m.home)}" data-away="${esc(m.away)}">Statistiques &#8599;</button>`:''}</div>`;
   }
+  list.addEventListener('click',ev=>{const b=ev.target.closest('[data-match-stats]');if(b)window.insightSportHub?.openStats({id:b.dataset.matchStats,home:b.dataset.home,away:b.dataset.away,provider});});
   function render(){
     const q=norm($('#results-search').value),country=$('#results-country').value;
     const filtered=matches.filter(m=>(status==='all'||m.status===status)&&(!country||m.country===country)&&(!q||norm([m.home,m.away,m.league,m.country,m.sport].join(' ')).includes(q))&&(!league||coverage==='free'||matchedLeague(m.league,league)));

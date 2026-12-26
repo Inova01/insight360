@@ -100,4 +100,21 @@ await req(A+'settings/site','POST',{donationPaypal:'https://paypal.me/exampletes
 await req(A+'settings/site','POST',{donationPaypal:'https://paypal.me/exampletest',donationCashapp:'$TestTag',donationMoncash:'Test recipient only'},owner,200);
 const support=(await req(A+'public')).settings;assert.equal(support.donationPaypal,'https://paypal.me/exampletest');assert.equal(support.donationCashapp,'$TestTag');assert.equal(support.donationMoncash,'Test recipient only');
 await req(A+'settings/site','POST',{donationPaypal:'',donationCashapp:'',donationMoncash:''},owner,200);
+// Sports desk: draft visibility, source validation, private admin, audio publishing.
+const flash=(await req(A+'sportsdesk','POST',{kind:'breaking',title:'Flash test',status:'draft'},owner,201)).item;
+assert.equal((await req(A+'public')).sportsdesk.length,0);
+await req(A+'sportsdesk/'+flash.id,'POST',{kind:'breaking',title:'Flash test',status:'published',expiresAt:'2099-01-01T00:00:00Z'},owner,200);
+await req(A+'sportsdesk','POST',{kind:'transfer',title:'Transfert test',status:'published'},owner,400);
+await req(A+'sportsdesk','POST',{kind:'transfer',title:'Transfert test',status:'published',sourceUrl:'https://example.test/official',transferStatus:'confirmed'},owner,201);
+await req(A+'sportsdesk','POST',{kind:'event',title:'Calendrier test',status:'published'},owner,400);
+await req(A+'sportsdesk','POST',{kind:'event',title:'Calendrier test',status:'published',eventAt:'2099-01-01T12:00:00Z'},owner,201);
+await req(A+'sportsdesk','POST',{kind:'podcast',title:'Audio test',status:'published',audio:'javascript:alert(1)'},owner,400);
+const audioForm=new FormData();audioForm.append('file',new Blob([new Uint8Array([73,68,51])],{type:'audio/mpeg'}),'test.mp3');
+const track=(await req(A+'upload','POST',audioForm,owner,201)).item;
+await req(A+'sportsdesk','POST',{kind:'podcast',title:'Episode test',status:'published',audio:track.url},owner,201);
+await req(A+'media/'+track.id,'DELETE',undefined,owner,400);
+await req(A+'sportsdesk','POST',{kind:'haiti',title:'Test',status:'published'},editor,403);
+await req(A+'sportsdesk','POST',{kind:'haiti',title:'Test',status:'published'},owner,201);
+const desk=(await req(A+'public')).sportsdesk;assert.equal(desk.length,5);assert(desk.every(r=>!('owner' in r)));assert.equal((await req(A+'admin','GET',undefined,editor)).sportsdesk,undefined);
+await req(A+'sportsdesk/'+flash.id,'DELETE',undefined,owner,200);assert.equal((await req(A+'public')).sportsdesk.length,4);
 console.log('PASS:',count,'CMS checks — persistent SQLite, roles, drafts, published articles, schedules, media, comments, newsletter, SEO, settings, analytics, backup, CSRF.');

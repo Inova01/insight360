@@ -68,6 +68,10 @@ export function makeWorker(assets){
    const u=new URL(request.url);
    if(typeof cmsHandle==='function'){const handled=await cmsHandle(request,env);if(handled)return handled;}
    if(request.method!=='GET'&&request.method!=='HEAD')return new Response('Method not allowed',{status:405});
+   if(u.pathname==='/api/sport-data'){
+     try{if(typeof sportDetails!=='function')throw Error('Unavailable');return Response.json(await sportDetails(u.searchParams,env),{headers:{'Cache-Control':'private, max-age=60','X-Content-Type-Options':'nosniff'}})}
+     catch(e){return Response.json({error:e instanceof RangeError?'Selection invalide':e.status?e.message:'Le fournisseur sportif est momentanement indisponible.'},{status:e instanceof RangeError?400:e.status||502,headers:{'Cache-Control':'no-store'}})}
+   }
    if(u.pathname==='/api/scores'){
      try{return Response.json(await scores(u.searchParams,env),{headers:{'Cache-Control':'private, max-age=60'}})}
      catch(e){return Response.json({error:e instanceof RangeError?'Sélection invalide':'Le fournisseur de données est momentanément indisponible.'},{status:e instanceof RangeError?400:502,headers:{'Cache-Control':'no-store'}})}
