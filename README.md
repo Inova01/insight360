@@ -1,0 +1,87 @@
+# Insight360
+
+Média sportif indépendant : site éditorial, espace résultats sportifs internationaux et Studio d'administration pour Denizard Choumy.
+
+## Démarrage local
+
+Prérequis : Node.js 24 ou version compatible récente avec `node:sqlite` et Git pour la publication du code. Aucune dépendance npm externe.
+
+```sh
+npm ci
+npm start
+```
+
+Sous Windows, le fichier `START_INSIGHT360.cmd` construit et lance également le serveur.
+
+- Site : http://127.0.0.1:8784/
+- Studio : http://127.0.0.1:8784/admin
+
+Les modifications dans le Studio sont conservées dans `local-data/cms.sqlite` et `local-data/media/`. Ce dossier est exclu de Git. Le serveur local emploie une identité propriétaire de test, sans mot de passe, et écoute uniquement sur 127.0.0.1. **Ne jamais l'exposer à Internet, ni l'utiliser en production.**
+
+Si le port est déjà utilisé, fermez l'ancien serveur ou changez le port. Dans PowerShell : `$env:PORT = '8785'; npm start`.
+
+## Fonctionnalités
+
+- Site éditorial responsive : rubriques, articles, recherche, favoris, chroniques et résultats sportifs.
+- Studio : création, édition, brouillons, publication programmée, mise à la une, médias, catégories, identité visuelle, paramètres et référencement.
+- Modération des commentaires, newsletter (collecte et export CSV), statistiques de vues, sauvegarde JSON et rôles propriétaire, administrateur et rédacteur.
+- API sportive : TheSportsDB et API-Football. Aucune clé privée n'est incluse. Les données sportives peuvent être limitées selon l'offre choisie ; la couverture mondiale exhaustive et le direct ne sont pas garantis.
+- Les textes de démonstration peuvent être masqués depuis le Studio. La newsletter n'est pas connectée à un service d'envoi.
+
+## Configurer les résultats
+
+Copiez `.env.example` vers `.env` et renseignez vos clés auprès des fournisseurs, si vous en avez. Démarrez ensuite avec `npm run start:env` (le mode sans clé reste limité aux données publiques disponibles).
+
+- API-Football : https://www.api-football.com/
+- TheSportsDB : https://www.thesportsdb.com/
+
+Les secrets restent côté serveur. Vérifiez les droits de réutilisation commerciale des données sportives, images et autres contenus avant de mettre le site en ligne.
+
+## Organisation du dépôt
+
+| Chemin | Rôle |
+|---|---|
+| `dist/` | Sources HTML, CSS, JS, articles de démonstration, interface publique et Studio |
+| `server/cms-worker.mjs` | API et autorisations du CMS |
+| `server/scores-worker.mjs` | API et normalisation des résultats sportifs |
+| `server/local-storage.mjs` | Adaptateur SQLite et stockage des médias pour le mode local |
+| `drizzle/` | Migration SQL de la base de données |
+| `build-worker.mjs` | Génération du Worker autonome dans `dist/server/index.js` |
+| `local-server.mjs` | Serveur de développement local uniquement |
+| `verify*` | Tests automatisés |
+| `.github/workflows/ci.yml` | Tests automatiques lors des push et pull requests |
+
+## Tests
+
+```sh
+npm test
+```
+
+La commande construit le Worker et lance les tests éditoriaux, les tests des fournisseurs sportifs simulés et les tests d'intégration du CMS (SQLite, rôles, publication, médias, commentaires, paramètres, SEO, etc.). Aucun appel API payant n'est requis.
+
+## Publier le code sur GitHub
+
+1. Créez un nouveau dépôt vide nommé `insight360` sur https://github.com/new. Un dépôt privé est conseillé jusqu'à validation des droits de publication.
+2. Ouvrez un terminal dans le dossier extrait, celui qui contient ce README.
+3. Exécutez ces commandes en remplaçant VOTRE-COMPTE par votre identifiant GitHub :
+
+```sh
+git init
+git add .
+git commit -m "Initial commit - Insight360"
+git branch -M main
+git remote add origin https://github.com/VOTRE-COMPTE/insight360.git
+git push -u origin main
+```
+
+Vous pouvez également utiliser GitHub Desktop (Add local repository, puis Publish repository). Ne publiez jamais les fichiers `.env`, les données locales ou les identifiants.
+
+## Hébergement public et administration
+
+Un dépôt GitHub héberge le code source, pas le serveur Node.js ni la base de données. GitHub Pages peut servir une vitrine statique mais ne peut pas faire fonctionner ce CMS ni son API serveur.
+
+Le Worker existant a été conçu pour un environnement hébergé avec bindings `DB` (D1), `BUCKET` (R2), et une identité authentifiée fournie par une passerelle de confiance. Il utilise les secrets `CMS_OWNER_EMAIL`, éventuellement `CMS_DENIZARD_EMAIL`, et les clés sportives facultatives. L'identité de l'ancien projet hébergé est volontairement exclue du dépôt.
+
+Pour un hébergement Hostinger ou autre serveur Node.js en production, il faudra intégrer une authentification réelle, des sessions sécurisées et des autorisations vérifiées côté serveur, adapter le stockage et configurer HTTPS, secrets, sauvegardes et déploiement. Les en-têtes d'identité ne doivent jamais être acceptés directement depuis un client public. Le serveur de développement n'est pas un point d'entrée de production. L'accès privé de Denizard reste à configurer avec son adresse e-mail.
+
+Aucune licence de redistribution n'a été choisie dans ce dépôt : le propriétaire du projet doit déterminer les conditions de diffusion du code et des contenus.
