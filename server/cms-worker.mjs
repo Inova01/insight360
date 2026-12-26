@@ -3,7 +3,7 @@ const SITE_DEFAULTS = {
  title:'Insight360', tagline:'Le sport, sans frontières.', intro:'Des terrains de quartier aux plus grandes arènes. Les histoires, la passion et le regard qui font la différence.',
  about:'Le regard de Denizard Choumy, journaliste et chroniqueur sportif, sur Haïti, le sport international et la vie sportive locale.',
  accent:'#ed322d', logo:'', facebook:'https://www.facebook.com/share/18rPwaiNeu/?mibextid=wwXIfr', x:'https://x.com/insigh360?s=11', tiktok:'https://www.tiktok.com/@mydenizard01', seoTitle:'Insight360 — Denizard Choumy', siteUrl:'',seoIndex:true,seoVerification:'',seoDescription:'Le sport haïtien et international, actualités, analyses, chroniques et résultats.',
- footer:'Haïti au cœur. Le monde en jeu.', showDemo:true, scores:true, comments:true, newsletter:true, sponsorName:'', sponsorText:'', sponsorLink:'', donationMessage:'', donationPaypal:'', donationZelle:'', donationCashapp:'', donationWesternunion:'', donationMoncash:'', donationNatcash:'', donationSogebank:'', donationUnibank:'', donationBnc:''
+ footer:'Haïti au cœur. Le monde en jeu.', showDemo:true, scores:true, comments:true, newsletter:true, sponsorName:'', sponsorText:'', sponsorLink:'', donationMessage:'', donationBeneficiary:'', donationUnibankUsd:'', donationUnibankHtg:'', donationSogebankUsd:'', donationSogebankHtg:'', profilePortrait:'', profileTerrain:'', profileFootball:'', profileRadio:'', profileProfessional:'', donationPaypal:'', donationZelle:'', donationCashapp:'', donationWesternunion:'', donationMoncash:'', donationNatcash:'', donationSogebank:'', donationUnibank:'', donationBnc:''
 };
 const CMS_EMAIL = s => String(s||'').trim().toLowerCase();
 const CMS_EMAIL_OK = s => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s) && s.length <= 254;
@@ -24,7 +24,11 @@ async function cmsList(db,type,limit=2000){return (await db.prepare('SELECT * FR
 async function cmsGet(db,type,id){return cmsRow(await db.prepare('SELECT * FROM cms_items WHERE type = ? AND id = ?').bind(type,id).first())}
 async function cmsPut(db,type,id,data,owner=''){const now=CMS_NOW();await db.prepare('INSERT INTO cms_items(type,id,data,owner,created_at,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(type,id) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at').bind(type,id,JSON.stringify(data),owner,now,now).run();return cmsGet(db,type,id)}
 async function cmsDelete(db,type,id){await db.prepare('DELETE FROM cms_items WHERE type = ? AND id = ?').bind(type,id).run()}
-async function cmsSettings(db){const item=await cmsGet(db,'settings','site');return {...SITE_DEFAULTS,...(item||{})}}
+async function cmsSettings(db){const item=await cmsGet(db,'settings','site');const settings={...SITE_DEFAULTS,...PUBLIC_DONATION_DEFAULTS,...(item||{})};
+ // Legacy Studio records predate the beneficiary field; retain any configured values.
+ if(item&&!Object.hasOwn(item,'donationBeneficiary'))for(const [k,v] of Object.entries(PUBLIC_DONATION_DEFAULTS))if(!settings[k])settings[k]=v;
+ return settings;
+}
 function cmsPublicArticle(a){return a.status==='published'||(a.status==='scheduled'&&a.publishAt&&a.publishAt<=CMS_NOW())}
 async function cmsActor(req,env){
  const email=CMS_EMAIL(req.headers.get('oai-authenticated-user-email'));
@@ -94,7 +98,7 @@ function cmsCleanSettings(data){
    else if(key==='seoVerification'){const v=CMS_TEXT(data[key],200);if(v&&!/^[A-Za-z0-9_-]+$/.test(v))cmsError('Code de vérification invalide.');cleaned[key]=v;}
    else if(['donationPaypal','donationCashapp'].includes(key))cleaned[key]=cmsDonationLink(key,data[key]);
    else if(Object.hasOwn(CMS_SOCIAL_HOSTS,key))cleaned[key]=CMS_SOCIAL(key,data[key]);
-   else if(['logo','sponsorLink'].includes(key))cleaned[key]=CMS_URL(data[key]);
+   else if(['logo','sponsorLink','profilePortrait','profileTerrain','profileFootball','profileRadio','profileProfessional'].includes(key))cleaned[key]=CMS_URL(data[key]);
    else if(key==='accent')cleaned[key]=/^#[a-fA-F0-9]{6}$/.test(data[key])?data[key]:def;
    else cleaned[key]=CMS_TEXT(data[key],key==='about'?6000:600);
  }return cleaned;

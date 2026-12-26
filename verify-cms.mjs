@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {mkdtempSync} from 'node:fs';
+import {mkdtempSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import worker from './dist/server/index.js';
@@ -93,13 +93,17 @@ const visible=(await req(A+'public')).videos;assert.equal(visible.length,2);asse
 assert.equal((await req(A+'admin','GET',undefined,owner)).videos.length,2);
 await req(A+'videos/'+vd.id,'DELETE',undefined,owner,200);assert.equal((await req(A+'public')).videos.length,1);
 // Donation links are never shipped with invented details; only admins may configure them.
-const initialDonation=(await req(A+'public')).settings;assert.equal(initialDonation.donationPaypal,'');assert.equal(initialDonation.donationMoncash,'');
+const initialDonation=(await req(A+'public')).settings;assert.equal(initialDonation.donationPaypal,'');const approvedDonation=JSON.parse(readFileSync(new URL('./dist/donations.json',import.meta.url),'utf8'));for(const [key,val] of Object.entries(approvedDonation))assert.equal(initialDonation[key],val,key);
 await req(A+'settings/site','POST',{donationPaypal:'https://paypal.com.evil.test/donate'},owner,400);
 await req(A+'settings/site','POST',{donationCashapp:'https://cash.app.evil.test/$test'},owner,400);
 await req(A+'settings/site','POST',{donationPaypal:'https://paypal.me/exampletest',donationCashapp:'$TestTag'},editor,403);
 await req(A+'settings/site','POST',{donationPaypal:'https://paypal.me/exampletest',donationCashapp:'$TestTag',donationMoncash:'Test recipient only'},owner,200);
 const support=(await req(A+'public')).settings;assert.equal(support.donationPaypal,'https://paypal.me/exampletest');assert.equal(support.donationCashapp,'$TestTag');assert.equal(support.donationMoncash,'Test recipient only');
 await req(A+'settings/site','POST',{donationPaypal:'',donationCashapp:'',donationMoncash:''},owner,200);
+await req(A+'settings/site','POST',{donationSogebankUsd:'TEST-USD',donationSogebankHtg:'TEST-HTG',profilePortrait:'https://example.test/portrait.webp'},owner,200);
+const updatedProfile=(await req(A+'public')).settings;assert.equal(updatedProfile.donationSogebankUsd,'TEST-USD');assert.equal(updatedProfile.donationSogebankHtg,'TEST-HTG');assert.equal(updatedProfile.profilePortrait,'https://example.test/portrait.webp');assert.equal(updatedProfile.donationMoncash,'');
+await req(A+'settings/site','POST',{profilePortrait:'javascript:alert(1)'},owner,200);assert.equal((await req(A+'public')).settings.profilePortrait,'');
+
 // Sports desk: draft visibility, source validation, private admin, audio publishing.
 const flash=(await req(A+'sportsdesk','POST',{kind:'breaking',title:'Flash test',status:'draft'},owner,201)).item;
 assert.equal((await req(A+'public')).sportsdesk.length,0);

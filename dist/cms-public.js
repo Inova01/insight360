@@ -9,7 +9,7 @@ function renderPublic(data){
  publicData=data;const s=data.settings,a=data.articles;qs('#cms-article-fallback')?.remove();
  window.insightTV?.render(data.videos||[],true);
  window.insightSportHub?.render(data.sportsdesk||[],true);
- window.insightSupport?.render(s,true);window.insightMonetization?.render(data.monetization||[],a,s,true);
+ window.insightSupport?.render(s,true);window.insightProfile?.render(s);window.insightMonetization?.render(data.monetization||[],a,s,true);
  if(s.accent)document.documentElement.style.setProperty('--red',s.accent);
  if(s.seoTitle)document.title=s.seoTitle;
  const meta=qs('meta[name=description]');if(meta)meta.content=s.seoDescription;
