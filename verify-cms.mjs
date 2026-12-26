@@ -77,4 +77,27 @@ assert.equal(unauthorized.featuredPosition,0);assert.equal(unauthorized.featured
 await req(A+'articles/'+pinned[1].id,'POST',{title:'Position liberee',content:'Texte',status:'published',featuredPosition:0},owner,200);
 const replacement=(await req(A+'articles','POST',{title:'Remplacement',content:'Texte',status:'published',featuredPosition:2},owner,201)).item;
 assert.equal(replacement.featuredPosition,2);
+// Video hub: public list, link allowlist, status and administrator permissions.
+const vid={title:'Video de test',url:'https://www.youtube.com/watch?v=abcdefghijk',kind:'video',status:'draft'};
+const vd=(await req(A+'videos','POST',vid,owner,201)).item;
+assert.equal(vd.platform,'YouTube');
+assert.equal((await req(A+'public')).videos.length,0);
+await req(A+'videos','POST',{...vid,status:'published'},editor,403);
+await req(A+'videos','POST',{...vid,url:'https://youtube.com.evil.test/watch?v=abcdefghijk'},owner,400);
+await req(A+'videos','POST',{...vid,url:'javascript:alert(1)'},owner,400);
+await req(A+'videos','POST',{...vid,url:'https://www.youtube.com/shorts/abcdefghijk',kind:'short',eventAt:'bad'},owner,400);
+await req(A+'videos/'+vd.id,'POST',{...vid,status:'published',featured:true},owner,200);
+const live=(await req(A+'videos','POST',{title:'Direct de test',url:'https://www.tiktok.com/@account/live',kind:'live',status:'published',eventAt:'2099-01-01T12:00:00Z'},owner,201)).item;
+assert.equal(live.platform,'TikTok');assert.equal(live.eventAt,'2099-01-01T12:00:00.000Z');
+const visible=(await req(A+'public')).videos;assert.equal(visible.length,2);assert(!('owner' in visible[0]));
+assert.equal((await req(A+'admin','GET',undefined,owner)).videos.length,2);
+await req(A+'videos/'+vd.id,'DELETE',undefined,owner,200);assert.equal((await req(A+'public')).videos.length,1);
+// Donation links are never shipped with invented details; only admins may configure them.
+const initialDonation=(await req(A+'public')).settings;assert.equal(initialDonation.donationPaypal,'');assert.equal(initialDonation.donationMoncash,'');
+await req(A+'settings/site','POST',{donationPaypal:'https://paypal.com.evil.test/donate'},owner,400);
+await req(A+'settings/site','POST',{donationCashapp:'https://cash.app.evil.test/$test'},owner,400);
+await req(A+'settings/site','POST',{donationPaypal:'https://paypal.me/exampletest',donationCashapp:'$TestTag'},editor,403);
+await req(A+'settings/site','POST',{donationPaypal:'https://paypal.me/exampletest',donationCashapp:'$TestTag',donationMoncash:'Test recipient only'},owner,200);
+const support=(await req(A+'public')).settings;assert.equal(support.donationPaypal,'https://paypal.me/exampletest');assert.equal(support.donationCashapp,'$TestTag');assert.equal(support.donationMoncash,'Test recipient only');
+await req(A+'settings/site','POST',{donationPaypal:'',donationCashapp:'',donationMoncash:''},owner,200);
 console.log('PASS:',count,'CMS checks — persistent SQLite, roles, drafts, published articles, schedules, media, comments, newsletter, SEO, settings, analytics, backup, CSRF.');

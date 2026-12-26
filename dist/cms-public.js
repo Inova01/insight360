@@ -7,6 +7,8 @@ function setText(sel,txt){const n=qs(sel);if(n&&typeof txt==='string')n.textCont
 function renderFeatured(a){window.insightFeatured.render(a);}
 function renderPublic(data){
  publicData=data;const s=data.settings,a=data.articles;
+ window.insightTV?.render(data.videos||[],true);
+ window.insightSupport?.render(s,true);
  if(s.accent)document.documentElement.style.setProperty('--red',s.accent);
  if(s.seoTitle)document.title=s.seoTitle;
  const meta=qs('meta[name=description]');if(meta)meta.content=s.seoDescription;

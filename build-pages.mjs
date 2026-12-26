@@ -17,7 +17,7 @@ const publicScores = replaceOnce(scores, "if(location.protocol!=='file:'){", 'if
 mkdirSync(out);
 // Only these explicitly listed public assets are included. No CMS, database,
 // environment files, administration scripts, or server API code.
-for (const file of ['style.css','expanded.css','scores.css','cms-public.css','content.js','app-v2.js','featured-carousel.js','featured-carousel.css','articles.json']) {
+for (const file of ['style.css','expanded.css','scores.css','cms-public.css','content.js','app-v2.js','featured-carousel.js','featured-carousel.css','video-links.js','videos.js','videos.css','videos.json','support.js','support.css','responsive.css','donations.json','articles.json']) {
   copyFileSync(join(dist, file), join(out, file));
 }
 writeFileSync(join(out, 'index.html'), publicHtml);

@@ -85,3 +85,11 @@ Le Worker existant a été conçu pour un environnement hébergé avec bindings 
 Pour un hébergement Hostinger ou autre serveur Node.js en production, il faudra intégrer une authentification réelle, des sessions sécurisées et des autorisations vérifiées côté serveur, adapter le stockage et configurer HTTPS, secrets, sauvegardes et déploiement. Les en-têtes d'identité ne doivent jamais être acceptés directement depuis un client public. Le serveur de développement n'est pas un point d'entrée de production. L'accès privé de Denizard reste à configurer avec son adresse e-mail.
 
 Aucune licence de redistribution n'a été choisie dans ce dépôt : le propriétaire du projet doit déterminer les conditions de diffusion du code et des contenus.
+
+## Insight360 TV et dons
+
+Dans le Studio, les administrateurs peuvent ajouter une vidéo dans **Insight360 TV**, choisir son format (vidéo, direct, replay, Short/Reel), sa couverture, une date de direct facultative et son statut. Le lecteur officiel est chargé seulement sur action du visiteur. TikTok Live et certains liens courts ouvrent leur source ; la disponibilité du lecteur dépend de la plateforme et de ses droits.
+
+Le menu **Dons & soutien** permet de renseigner publiquement les coordonnées de réception des dons. Laissez les champs vides si non configurés. Ne publiez jamais de secret, de code PIN, de données de carte ou de code de retrait. Le site ne traite et ne conserve aucun paiement.
+
+Le site statique GitHub Pages peut afficher des données publiées en renseignant `dist/videos.json` (tableau de `{id,title,url,kind,status,description,image,eventAt,featured}`, statut `published`) et `dist/donations.json` (objet avec les champs `donationMessage`, `donationPaypal`, `donationZelle`, `donationCashapp`, `donationWesternunion`, `donationMoncash`, `donationNatcash`, `donationSogebank`, `donationUnibank`, `donationBnc`). Ces fichiers sont publics : y inscrire uniquement des contenus et des coordonnées expressément autorisés pour diffusion. Le Studio et sa base de données ne sont pas déployés sur GitHub Pages.
